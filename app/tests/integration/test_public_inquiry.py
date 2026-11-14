@@ -7,8 +7,8 @@ INQUIRY_PAYLOAD = {
     "gender": "male",
     "father_name": "Rohit Sharma",
     "dob": "2018-04-10",
-    "student_mobile": "+919999999999",
-    "parent_mobile": "+911234567890",
+    "student_mobile": "9876543210",
+    "parent_mobile": "9123456789",
     "email": "parent@example.com",
     "address": "123 School Road, City",
     "last_school": "ABC Public School",
@@ -105,7 +105,7 @@ def test_public_update_requires_credentials(client):
     bad_update = {
         "inquiry_code": inquiry_code,
         "email": "wrong@example.com",
-        "parent_mobile": "+911234567890",
+        "parent_mobile": "9123456789",
         "first_name": "Updated",
     }
     response = client.put("/api/v1/public/student/inquiry/update", json=bad_update)

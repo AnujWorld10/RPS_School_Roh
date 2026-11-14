@@ -1,8 +1,11 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.common import ORMModel
+
+AcademicStream = Literal["science", "commerce", "humanities"]
 
 
 class StudentCreateRequest(BaseModel):
@@ -35,6 +38,10 @@ class StudentCreateRequest(BaseModel):
     current_class_id: int | None = Field(
         default=None, gt=0, description="Optional ID of the student's current class.", examples=[1]
     )
+    stream: AcademicStream | None = Field(
+        default=None,
+        description="Academic stream for grade 11 or 12: science, commerce, or humanities.",
+    )
 
     @field_validator("first_name", "last_name", "admission_no", "phone", mode="before")
     @classmethod
@@ -62,6 +69,24 @@ class StudentUpdateRequest(BaseModel):
     current_class_id: int | None = Field(
         default=None, gt=0, description="Updated current class ID.", examples=[1]
     )
+    stream: AcademicStream | None = Field(
+        default=None,
+        description="Academic stream for grade 11 or 12: science, commerce, or humanities.",
+    )
+
+
+class TeacherAssignedStudentUpdateRequest(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, min_length=1, max_length=100)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+
+    @field_validator("first_name", "last_name", "phone", mode="before")
+    @classmethod
+    def strip_teacher_editable_fields(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class StudentClassAssignRequest(BaseModel):
@@ -72,6 +97,10 @@ class StudentClassAssignRequest(BaseModel):
         max_length=20,
         description="Academic year for the assignment.",
         examples=["2026-2027"],
+    )
+    stream: AcademicStream | None = Field(
+        default=None,
+        description="Required when assigning a student to grade 11 or 12.",
     )
 
 
@@ -89,6 +118,9 @@ class StudentResponse(ORMModel):
     phone: str | None = Field(..., description="Contact phone, if available.")
     current_class_id: int | None = Field(
         ..., description="Current class ID, if assigned.", examples=[1]
+    )
+    stream: AcademicStream | None = Field(
+        ..., description="Student's academic stream, if assigned."
     )
     status: str = Field(
         ...,

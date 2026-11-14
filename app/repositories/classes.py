@@ -83,14 +83,6 @@ class ClassRepository(BaseRepository[Class]):
         )
         return self.session.scalar(stmt)
 
-    def class_teacher_assigned_elsewhere(self, teacher_id: int, class_id: int) -> bool:
-        stmt = select(Class.id).where(
-            Class.class_teacher_id == teacher_id,
-            Class.id != class_id,
-            Class.deleted_at.is_(None),
-        )
-        return self.session.scalar(stmt) is not None
-
     def academic_readiness_issues(self, school_class: Class) -> list[str]:
         issues = []
         if school_class.status != ClassStatus.ACTIVE.value:

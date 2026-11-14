@@ -22,6 +22,7 @@ from app.repositories.students import StudentRepository
 from app.schemas.enrollment import EnrollmentResponse
 from app.services.audit import AuditService
 from app.services.inquiries import InquiryService
+from app.utils.academic_levels import senior_grade_for_class_name
 from app.utils.business_ids import allocate_roll_number, generate_student_code
 
 
@@ -42,6 +43,7 @@ class EnrollmentService:
         actor_id: int,
         request: Request,
         class_id: int | None = None,
+        stream: str | None = None,
     ) -> EnrollmentResponse:
         """
         Create ``students`` row from approved admission and set inquiry to ADMISSION_SUCCESS.
@@ -83,6 +85,17 @@ class EnrollmentService:
                 raise BusinessRuleException("Target class is not active")
             if school_class.name != admission.school_class.name:
                 raise BusinessRuleException("Enrollment class must match the admission grade")
+            senior_grade = senior_grade_for_class_name(school_class.name)
+            if senior_grade is not None and stream not in {
+                "science",
+                "commerce",
+                "humanities",
+            }:
+                raise BusinessRuleException(
+                    f"Select science, commerce, or humanities for grade {senior_grade}"
+                )
+            if senior_grade is None and stream is not None:
+                raise BusinessRuleException("Academic streams are only used in grades 11 and 12")
             admission.class_id = school_class.id
             admission.section = school_class.section
             admission.academic_year = school_class.academic_year
@@ -112,6 +125,7 @@ class EnrollmentService:
                     class_id=school_class.id,
                     current_class_id=school_class.id,
                     academic_year=admission.academic_year,
+                    stream=stream,
                     roll_number=roll_number,
                     status=StudentStatus.ACTIVE.value,
                 )
@@ -138,6 +152,7 @@ class EnrollmentService:
                     "student_code": student_code,
                     "roll_number": roll_number,
                     "admission_id": admission_id,
+                    "stream": stream,
                 },
                 request=request,
             )
@@ -151,5 +166,6 @@ class EnrollmentService:
                 class_id=school_class.id,
                 section=admission.section,
                 academic_year=admission.academic_year,
+                stream=stream,
                 roll_number=roll_number,
             )

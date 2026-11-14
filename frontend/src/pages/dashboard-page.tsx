@@ -18,6 +18,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import { admissionsApi, type Admission, type Inquiry } from '@/features/admissions/admissions-api'
 import { dashboardApi, type DashboardAdmissionStatus, type DashboardSummary } from '@/features/dashboard/dashboard-api'
 import { toApiError } from '@/lib/api/api-error'
+import { formatInterviewDate, formatInterviewTime } from '@/lib/school-date-time'
 
 const AdmissionStatusChart = lazy(() => import('@/components/dashboard/admission-status-chart'))
 const inquiryListParams = { page: 1, limit: 5, sort_by: 'created_at', sort_order: 'desc' as const }
@@ -165,7 +166,7 @@ function UpcomingInterviews({
                 <li className="grid gap-1 py-3 first:pt-0 last:pb-0" key={interview.id}>
                   <p className="font-medium">{interview.student_name} · {interview.inquiry_code}</p>
                   <p className="text-sm text-slate-600">
-                    {interview.schedule_date} at {interview.schedule_time} · {interview.mode}
+                    {formatInterviewDate(interview.schedule_date)} at {formatInterviewTime(interview.schedule_time)} · {interview.mode}
                   </p>
                   <p className="text-xs text-slate-500">{interview.location}</p>
                 </li>

@@ -9,6 +9,10 @@ from app.core.responses import paginated_response, success_response
 from app.db.session import get_db
 from app.models.enums import TeacherStatus
 from app.models.user import User
+from app.schemas.students import (
+    StudentResponse,
+    TeacherAssignedStudentUpdateRequest,
+)
 from app.schemas.subjects import TeacherClassSubjectAssignRequest
 from app.schemas.teachers import (
     AttendanceCreateRequest,
@@ -20,11 +24,117 @@ from app.schemas.teachers import (
     SubjectAssignRequest,
     TeacherCreateRequest,
     TeacherResponse,
+    TeacherSelfUpdateRequest,
     TeacherUpdateRequest,
 )
+from app.services.students import StudentService
 from app.services.teachers import TeacherService
 
 router = APIRouter()
+
+
+@router.get("/me/profile")
+def get_my_teacher_profile(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_permissions("teachers.read_own_profile"))],
+):
+    teacher = TeacherService(db).get_teacher_for_user(current_user)
+    return success_response(
+        "Teacher profile fetched successfully",
+        TeacherResponse.model_validate(teacher).model_dump(),
+        request,
+    )
+
+
+@router.put("/me/profile")
+def update_my_teacher_profile(
+    payload: TeacherSelfUpdateRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_permissions("teachers.update_own_profile"))],
+):
+    teacher = TeacherService(db).update_own_profile(payload, current_user, request)
+    return success_response(
+        "Teacher profile updated successfully",
+        TeacherResponse.model_validate(teacher).model_dump(),
+        request,
+    )
+
+
+@router.get("/me/assignment-history")
+def get_my_teacher_assignment_history(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_permissions("teachers.read_own_profile"))],
+):
+    teacher = TeacherService(db).get_teacher_for_user(current_user)
+    history = TeacherService(db).assignment_history(teacher.id)
+    return success_response("Teacher assignment history fetched successfully", history, request)
+
+
+@router.get("/me/students")
+def list_my_assigned_students(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_permissions("students.read_assigned"))],
+    params: Annotated[PaginationParams, Depends(pagination_params)],
+    status_filter: str | None = Query(default=None, alias="status"),
+    current_class_id: int | None = Query(default=None, gt=0),
+    search: str | None = Query(default=None),
+):
+    result = StudentService(db).list_students(
+        params,
+        current_user,
+        status_filter,
+        current_class_id,
+        search,
+    )
+    data = [StudentResponse.model_validate(item).model_dump() for item in result.items]
+    return paginated_response(
+        "Assigned students fetched successfully",
+        data,
+        result.page,
+        result.limit,
+        result.total,
+        request,
+    )
+
+
+@router.get("/me/students/{student_id}")
+def get_my_assigned_student(
+    student_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_permissions("students.read_assigned"))],
+):
+    student = StudentService(db).get_student_for_user(student_id, current_user)
+    return success_response(
+        "Assigned student fetched successfully",
+        StudentResponse.model_validate(student).model_dump(),
+        request,
+    )
+
+
+@router.put("/me/students/{student_id}")
+def update_my_assigned_student(
+    student_id: int,
+    payload: TeacherAssignedStudentUpdateRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_permissions("students.update_assigned"))],
+):
+    student = StudentService(db).update_assigned_student(
+        student_id,
+        payload,
+        current_user,
+        request,
+    )
+    return success_response(
+        "Assigned student profile updated successfully",
+        StudentResponse.model_validate(student).model_dump(),
+        request,
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -150,6 +260,17 @@ def list_teacher_class_subjects(
         for class_id, subject_id, class_name, subject_name in assignments
     ]
     return success_response("Teacher class-subject assignments fetched successfully", data, request)
+
+
+@router.get("/{teacher_id}/assignment-history")
+def get_teacher_assignment_history(
+    teacher_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, Depends(require_permissions("teachers.read"))],
+):
+    history = TeacherService(db).assignment_history(teacher_id)
+    return success_response("Teacher assignment history fetched successfully", history, request)
 
 
 @router.get("/{teacher_id}/academic-readiness")

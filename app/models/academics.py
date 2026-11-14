@@ -178,6 +178,49 @@ class StudentMark(Base, TimestampMixin):
     grade: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
 
+class StudentSubjectResult(Base, TimestampMixin):
+    __tablename__ = "student_subject_results"
+    __table_args__ = (
+        UniqueConstraint(
+            "examination_subject_id",
+            "student_id",
+            name="uq_student_subject_result",
+        ),
+        CheckConstraint("max_marks > 0", name="ck_student_subject_result_max_positive"),
+        CheckConstraint(
+            "obtained_marks >= 0 AND obtained_marks <= max_marks",
+            name="ck_student_subject_result_obtained_range",
+        ),
+        CheckConstraint(
+            "percentage >= 0 AND percentage <= 100",
+            name="ck_student_subject_result_percentage_range",
+        ),
+        CheckConstraint(
+            "result_status IN ('PASS', 'FAIL')",
+            name="ck_student_subject_result_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BIGINT_PK, primary_key=True, autoincrement=True)
+    examination_subject_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("examination_subjects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    student_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    max_marks: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    obtained_marks: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    grade: Mapped[str] = mapped_column(String(10), nullable=False)
+    result_status: Mapped[str] = mapped_column(String(10), nullable=False)
+
+
 class GradingRule(Base, TimestampMixin):
     __tablename__ = "grading_rules"
     __table_args__ = (

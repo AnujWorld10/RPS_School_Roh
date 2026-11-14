@@ -2,6 +2,7 @@
 Pydantic schemas for student inquiry public and admin APIs.
 """
 
+import re
 from datetime import date, datetime, time
 from decimal import Decimal
 
@@ -44,13 +45,15 @@ class PublicInquiryCreateRequest(BaseModel):
     student_mobile: str | None = Field(
         default=None,
         max_length=30,
-        description="Optional student contact number.",
+        description=(
+            "Optional student contact number; if provided, it must contain exactly 10 digits."
+        ),
     )
     parent_mobile: str = Field(
         ...,
-        min_length=5,
-        max_length=30,
-        description="Parent or guardian phone; also used to verify status lookups.",
+        min_length=10,
+        max_length=10,
+        description="10-digit parent or guardian mobile; also used to verify status lookups.",
     )
     email: EmailStr = Field(
         ...,
@@ -110,6 +113,20 @@ class PublicInquiryCreateRequest(BaseModel):
     def strip_strings(cls, value: str | None) -> str | None:
         if isinstance(value, str):
             return value.strip()
+        return value
+
+    @field_validator("parent_mobile")
+    @classmethod
+    def validate_parent_mobile(cls, value: str) -> str:
+        if not re.fullmatch(r"[0-9]{10}", value):
+            raise ValueError("Parent mobile number must contain exactly 10 digits.")
+        return value
+
+    @field_validator("student_mobile")
+    @classmethod
+    def validate_student_mobile(cls, value: str | None) -> str | None:
+        if value and not re.fullmatch(r"[0-9]{10}", value):
+            raise ValueError("Student mobile number must contain exactly 10 digits.")
         return value
 
     @field_validator("dob")

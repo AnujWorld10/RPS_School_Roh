@@ -165,3 +165,15 @@ class GradingScaleUpdateRequest(BaseModel):
             if following.minimum_percentage != current.maximum_percentage + Decimal("0.01"):
                 raise ValueError("Grading ranges must be contiguous and must not overlap")
         return self
+
+
+class GradingScaleAssignmentRequest(BaseModel):
+    scale_code: str = Field(min_length=1, max_length=50)
+
+    @field_validator("scale_code")
+    @classmethod
+    def normalize_scale_code(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("Scale code cannot be blank")
+        return normalized

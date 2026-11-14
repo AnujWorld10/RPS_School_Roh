@@ -45,7 +45,7 @@ def _assessment_response(assessment, user: User, service: RolePortalService):
 def list_my_teaching_assignments(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permissions("teaching_assignments.manage"))],
+    user: Annotated[User, Depends(require_permissions("teachers.read_own_profile"))],
 ):
     assignments = RolePortalService(db).list_own_teaching_assignments(user)
     data = [
@@ -54,43 +54,12 @@ def list_my_teaching_assignments(
             "subject_id": subject_id,
             "class_name": class_name,
             "subject_name": subject_name,
+            "section": section,
+            "academic_year": academic_year,
         }
-        for class_id, subject_id, class_name, subject_name in assignments
+        for class_id, subject_id, class_name, subject_name, section, academic_year in assignments
     ]
     return success_response("Teaching assignments fetched successfully", data, request)
-
-
-@router.post("/teachers/me/class-subjects", status_code=status.HTTP_201_CREATED)
-def add_my_teaching_assignment(
-    class_id: int,
-    subject_id: int,
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permissions("teaching_assignments.manage"))],
-):
-    RolePortalService(db).add_own_teaching_assignment(user, class_id, subject_id, request)
-    return success_response(
-        "Teacher mapped to class subject successfully",
-        {"class_id": class_id, "subject_id": subject_id},
-        request,
-    )
-
-
-@router.delete("/teachers/me/class-subjects/{class_id}/{subject_id}")
-def remove_my_teaching_assignment(
-    class_id: int,
-    subject_id: int,
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permissions("teaching_assignments.manage"))],
-):
-    RolePortalService(db).remove_own_teaching_assignment(
-        user,
-        class_id,
-        subject_id,
-        request,
-    )
-    return success_response("Teaching assignment removed successfully", None, request)
 
 
 @router.get("/assignments")

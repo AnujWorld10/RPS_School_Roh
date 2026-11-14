@@ -24,23 +24,54 @@ import { schoolApi, type Teacher, type TeacherCreate } from '@/features/school/s
 
 const pageSize = 10
 const teacherSchema = z.object({
-  employee_no: z.string().trim().min(1).max(50),
   first_name: z.string().trim().min(1).max(100),
+  middle_name: z.string().trim().max(100),
   last_name: z.string().trim().min(1).max(100),
   email: z.string().email(),
   phone: z.string().trim().min(5).max(30),
   joining_date: z.string().min(1),
+  date_of_birth: z.string(),
+  gender: z.string(),
+  alternate_phone: z.string(),
+  designation: z.string(),
+  department: z.string(),
+  qualification: z.string(),
+  experience_years: z.string().refine(
+    (value) => value === '' || (Number(value) >= 0 && Number(value) <= 999.9),
+    'Enter a valid number of years.',
+  ),
+  employment_type: z.string(),
+  permanent_address: z.string(),
+  current_address: z.string(),
+  city: z.string(),
+  state: z.string(),
+  postal_code: z.string(),
+  initial_password: z.string(),
   status: z.enum(['active', 'inactive', 'resigned']),
 })
 
 type TeacherFormValues = z.infer<typeof teacherSchema>
 const defaultValues: TeacherFormValues = {
-  employee_no: '',
   first_name: '',
+  middle_name: '',
   last_name: '',
   email: '',
   phone: '',
   joining_date: '',
+  date_of_birth: '',
+  gender: '',
+  alternate_phone: '',
+  designation: '',
+  department: '',
+  qualification: '',
+  experience_years: '',
+  employment_type: '',
+  permanent_address: '',
+  current_address: '',
+  city: '',
+  state: '',
+  postal_code: '',
+  initial_password: '',
   status: 'active',
 }
 
@@ -71,12 +102,28 @@ function TeacherFormDialog({
     resolver: zodResolver(teacherSchema),
     defaultValues: teacher
       ? {
-          employee_no: teacher.employee_no,
           first_name: teacher.first_name,
+          middle_name: teacher.middle_name ?? '',
           last_name: teacher.last_name,
           email: teacher.email,
           phone: teacher.phone ?? '',
           joining_date: teacher.joining_date ?? '',
+          date_of_birth: teacher.date_of_birth ?? '',
+          gender: teacher.gender ?? '',
+          alternate_phone: teacher.alternate_phone ?? '',
+          designation: teacher.designation ?? '',
+          department: teacher.department ?? '',
+          qualification: teacher.qualification ?? '',
+          experience_years: teacher.experience_years === null
+            ? ''
+            : String(teacher.experience_years),
+          employment_type: teacher.employment_type ?? '',
+          permanent_address: teacher.permanent_address ?? '',
+          current_address: teacher.current_address ?? '',
+          city: teacher.city ?? '',
+          state: teacher.state ?? '',
+          postal_code: teacher.postal_code ?? '',
+          initial_password: '',
           status: teacher.status,
         }
       : defaultValues,
@@ -87,20 +134,53 @@ function TeacherFormDialog({
       if (teacher) {
         return schoolApi.teachers.update(teacher.id, {
           first_name: values.first_name,
+          middle_name: values.middle_name || null,
           last_name: values.last_name,
           email: values.email,
           phone: values.phone,
+          joining_date: values.joining_date,
           status: values.status,
+          date_of_birth: values.date_of_birth || null,
+          gender: values.gender || null,
+          alternate_phone: values.alternate_phone || null,
+          designation: values.designation || null,
+          department: values.department || null,
+          qualification: values.qualification || null,
+          experience_years: values.experience_years === ''
+            ? null
+            : Number(values.experience_years),
+          employment_type: values.employment_type || null,
+          permanent_address: values.permanent_address || null,
+          current_address: values.current_address || null,
+          city: values.city || null,
+          state: values.state || null,
+          postal_code: values.postal_code || null,
         })
       }
 
       const payload: TeacherCreate = {
-        employee_no: values.employee_no,
         first_name: values.first_name,
+        middle_name: values.middle_name || undefined,
         last_name: values.last_name,
         email: values.email,
         phone: values.phone,
         joining_date: values.joining_date,
+        initial_password: values.initial_password || undefined,
+        date_of_birth: values.date_of_birth || undefined,
+        gender: values.gender || undefined,
+        alternate_phone: values.alternate_phone || undefined,
+        designation: values.designation || undefined,
+        department: values.department || undefined,
+        qualification: values.qualification || undefined,
+        experience_years: values.experience_years === ''
+          ? undefined
+          : Number(values.experience_years),
+        employment_type: values.employment_type || undefined,
+        permanent_address: values.permanent_address || undefined,
+        current_address: values.current_address || undefined,
+        city: values.city || undefined,
+        state: values.state || undefined,
+        postal_code: values.postal_code || undefined,
       }
       return schoolApi.teachers.create(payload)
     },
@@ -115,7 +195,7 @@ function TeacherFormDialog({
     <FormDialog
       description={isEditing
         ? 'Update the teacher profile and employment status.'
-        : 'Create a teacher record using the fields required by the API.'}
+        : 'Employee ID is generated automatically. Add an initial password to create a linked teacher login account.'}
       onOpenChange={onOpenChange}
       open={open}
       title={isEditing ? 'Edit teacher' : 'Add teacher'}
@@ -131,15 +211,18 @@ function TeacherFormDialog({
         mutation.mutate(values)
       })}>
         {!isEditing ? (
-          <FormField error={form.formState.errors.employee_no?.message} label="Employee number" required>
-            {({ id, describedBy }) => (
-              <Input id={id} aria-describedby={describedBy} {...form.register('employee_no')} />
-            )}
-          </FormField>
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            Employee ID will be assigned after the teacher record is saved.
+          </p>
         ) : null}
         <FormField error={form.formState.errors.first_name?.message} label="First name" required>
           {({ id, describedBy }) => (
             <Input id={id} aria-describedby={describedBy} {...form.register('first_name')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.middle_name?.message} label="Middle name">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('middle_name')} />
           )}
         </FormField>
         <FormField error={form.formState.errors.last_name?.message} label="Last name" required>
@@ -157,13 +240,12 @@ function TeacherFormDialog({
             <Input id={id} type="tel" aria-describedby={describedBy} {...form.register('phone')} />
           )}
         </FormField>
-        {!isEditing ? (
-          <FormField error={form.formState.errors.joining_date?.message} label="Joining date" required>
-            {({ id, describedBy }) => (
-              <Input id={id} type="date" aria-describedby={describedBy} {...form.register('joining_date')} />
-            )}
-          </FormField>
-        ) : (
+        <FormField error={form.formState.errors.joining_date?.message} label="Joining date" required>
+          {({ id, describedBy }) => (
+            <Input id={id} type="date" aria-describedby={describedBy} {...form.register('joining_date')} />
+          )}
+        </FormField>
+        {isEditing ? (
           <FormField error={form.formState.errors.status?.message} label="Employment status" required>
             {({ id, describedBy }) => (
               <select
@@ -178,7 +260,89 @@ function TeacherFormDialog({
               </select>
             )}
           </FormField>
-        )}
+        ) : null}
+        <FormField error={form.formState.errors.date_of_birth?.message} label="Date of birth">
+          {({ id, describedBy }) => (
+            <Input id={id} type="date" aria-describedby={describedBy} {...form.register('date_of_birth')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.gender?.message} label="Gender">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('gender')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.alternate_phone?.message} label="Alternate phone">
+          {({ id, describedBy }) => (
+            <Input id={id} type="tel" aria-describedby={describedBy} {...form.register('alternate_phone')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.designation?.message} label="Designation">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('designation')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.department?.message} label="Department">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('department')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.qualification?.message} label="Qualification">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('qualification')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.experience_years?.message} label="Experience (years)">
+          {({ id, describedBy }) => (
+            <Input id={id} min="0" step="0.1" type="number" aria-describedby={describedBy} {...form.register('experience_years')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.employment_type?.message} label="Employment type">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('employment_type')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.current_address?.message} label="Current address">
+          {({ id, describedBy }) => (
+            <textarea className="min-h-16 rounded-lg border border-input px-3 py-2 text-sm" id={id} aria-describedby={describedBy} {...form.register('current_address')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.permanent_address?.message} label="Permanent address">
+          {({ id, describedBy }) => (
+            <textarea className="min-h-16 rounded-lg border border-input px-3 py-2 text-sm" id={id} aria-describedby={describedBy} {...form.register('permanent_address')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.city?.message} label="City">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('city')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.state?.message} label="State">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('state')} />
+          )}
+        </FormField>
+        <FormField error={form.formState.errors.postal_code?.message} label="Postal code">
+          {({ id, describedBy }) => (
+            <Input id={id} aria-describedby={describedBy} {...form.register('postal_code')} />
+          )}
+        </FormField>
+        {!isEditing ? (
+          <FormField
+            error={form.formState.errors.initial_password?.message}
+            label="Initial login password"
+            description="Optional. Leave blank if you will link an existing TEACHER account later."
+          >
+            {({ id, describedBy }) => (
+              <Input
+                autoComplete="new-password"
+                id={id}
+                aria-describedby={describedBy}
+                {...form.register('initial_password')}
+                type="password"
+              />
+            )}
+          </FormField>
+        ) : null}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button onClick={() => onOpenChange(false)} type="button" variant="outline">Cancel</Button>
           <Button disabled={mutation.isPending} type="submit">
@@ -215,6 +379,11 @@ function TeacherAssignmentsDialog({
     queryFn: () => schoolApi.teachers.classSubjects(teacher!.id),
     enabled,
   })
+  const historyQuery = useQuery({
+    queryKey: ['teachers', teacher?.id, 'assignment-history'],
+    queryFn: () => schoolApi.teachers.assignmentHistory(teacher!.id),
+    enabled,
+  })
   const classesQuery = useQuery({
     queryKey: ['classes', 'active-options'],
     queryFn: () => schoolApi.classes.list(
@@ -239,6 +408,7 @@ function TeacherAssignmentsDialog({
       setErrorMessage(null)
       setSubjectId('')
       await queryClient.invalidateQueries({ queryKey: ['teachers', teacher?.id, 'class-subjects'] })
+      await queryClient.invalidateQueries({ queryKey: ['teachers', teacher?.id, 'assignment-history'] })
     },
     onError: (error) => setErrorMessage(toApiError(error).message),
   })
@@ -248,6 +418,7 @@ function TeacherAssignmentsDialog({
     onSuccess: async () => {
       setMessage('Teacher assignment removed.')
       await queryClient.invalidateQueries({ queryKey: ['teachers', teacher?.id, 'class-subjects'] })
+      await queryClient.invalidateQueries({ queryKey: ['teachers', teacher?.id, 'assignment-history'] })
     },
     onError: (error) => setErrorMessage(toApiError(error).message),
   })
@@ -291,6 +462,29 @@ function TeacherAssignmentsDialog({
             ))}
           </ul>
         ) : <EmptyState title="No teaching assignments" description="No class-specific subject allocations are assigned to this teacher." />
+      ) : null}
+      {historyQuery.error ? (
+        <ErrorState description={toApiError(historyQuery.error).message} onRetry={() => void historyQuery.refetch()} />
+      ) : null}
+      {historyQuery.data ? (
+        <details className="mt-4 rounded-lg border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-medium">Assignment history</summary>
+          {historyQuery.data.length ? (
+            <ul className="mt-3 space-y-2 text-sm">
+              {historyQuery.data.map((event, index) => (
+                <li key={`${event.changed_at}-${event.assignment_type}-${index}`}>
+                  <span className="capitalize">{event.action}</span>
+                  {' · '}
+                  {event.assignment_type === 'class_teacher' ? 'Class teacher' : event.subject_name}
+                  {' · '}
+                  {event.class_name}{event.section ? ` · Section ${event.section}` : ''}
+                  {' · '}{event.academic_year}
+                  {' · '}{new Date(event.changed_at).toLocaleString()}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-3 text-sm text-slate-500">No assignment changes have been recorded.</p>}
+        </details>
       ) : null}
       {canAssign ? <form className="grid gap-3 rounded-lg border border-slate-200 p-4" onSubmit={(event) => {
         event.preventDefault()

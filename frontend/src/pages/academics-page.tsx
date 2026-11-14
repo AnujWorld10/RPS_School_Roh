@@ -166,6 +166,16 @@ export function AcademicsPage() {
     : classes.some((item) => item.id === selectedClassId)
       ? selectedClassId
       : classes[0]?.id ?? null
+  const activeClass = classes.find((item) => item.id === activeClassId)
+  const assignedScaleCode = activeClass?.grading_scale_code ?? 'DEFAULT'
+  const [gradingScaleOverride, setGradingScaleOverride] = useState<{
+    classId: number | null
+    code: string
+  } | null>(null)
+  const gradingScaleCode = gradingScaleOverride?.classId === activeClassId
+    ? gradingScaleOverride.code
+    : assignedScaleCode
+  const activeScaleCode = gradingScaleCode.trim().toUpperCase() || 'DEFAULT'
 
   const offeringsQuery = useQuery({
     queryKey: ['academics', 'offerings', activeClassId],
@@ -238,26 +248,41 @@ export function AcademicsPage() {
       .map((item) => item.subject_id),
     [electiveSubjects],
   )
+  const [gradingDraftState, setGradingDraftState] = useState<{
+    classId: number | null
+    rules: Array<{
+      grade: string
+      minimum_percentage: string
+      maximum_percentage: string
+      description: string
+    }>
+  } | null>(null)
+  const gradingDraft = gradingDraftState?.classId === activeClassId
+    ? gradingDraftState.rules
+    : null
   const gradingQuery = useQuery({
+    queryKey: ['academics', 'grading-scale', activeScaleCode],
+    queryFn: () => schoolApi.academics.gradingScale(activeScaleCode),
+    enabled: activeClassId !== null,
+  })
+  const defaultGradingQuery = useQuery({
     queryKey: ['academics', 'grading-scale', 'DEFAULT'],
     queryFn: () => schoolApi.academics.gradingScale('DEFAULT'),
+    enabled: activeClassId !== null && activeScaleCode !== 'DEFAULT',
   })
-  const [gradingDraft, setGradingDraft] = useState<Array<{
-    grade: string
-    minimum_percentage: string
-    maximum_percentage: string
-    description: string
-  }> | null>(null)
-  const defaultGradingDraft = useMemo(
-    () => gradingQuery.data?.map((rule) => ({
+  const gradingSource = gradingQuery.data?.length
+    ? gradingQuery.data
+    : activeScaleCode === 'DEFAULT'
+      ? gradingQuery.data
+      : defaultGradingQuery.data
+  const currentGradingDraft = gradingDraft ?? (gradingSource?.length
+    ? gradingSource.map((rule) => ({
         grade: rule.grade,
         minimum_percentage: String(rule.minimum_percentage),
         maximum_percentage: String(rule.maximum_percentage),
         description: rule.description ?? '',
-      })) ?? null,
-    [gradingQuery.data],
-  )
-  const currentGradingDraft = gradingDraft ?? defaultGradingDraft
+      }))
+    : null)
 
   const refreshAcademicData = async () => {
     await Promise.all([
@@ -369,15 +394,19 @@ export function AcademicsPage() {
     ...mutationOptions,
   })
   const saveGrading = useMutation({
-    mutationFn: (rules: Array<{
+    mutationFn: async (rules: Array<{
       grade: string
       minimum_percentage: number
       maximum_percentage: number
       description: string | null
-    }>) => schoolApi.academics.updateGradingScale('DEFAULT', rules),
+    }>) => {
+      if (activeClassId === null) throw new Error('Select a class before assigning a grading scale.')
+      await schoolApi.academics.updateGradingScale(activeScaleCode, rules)
+      return schoolApi.academics.assignGradingScale(activeClassId, activeScaleCode)
+    },
     onSuccess: async () => {
       setErrorMessage(null)
-      setSuccessMessage('Default grading scale updated.')
+      setSuccessMessage(`Grading scale ${activeScaleCode} saved and assigned to this class.`)
       await refreshAcademicData()
     },
     ...mutationOptions,
@@ -426,8 +455,11 @@ export function AcademicsPage() {
     value: string,
   ) => {
     if (!currentGradingDraft) return
-    setGradingDraft(currentGradingDraft.map((item, itemIndex) =>
-      itemIndex === index ? { ...item, [field]: value } : item))
+    setGradingDraftState({
+      classId: activeClassId,
+      rules: currentGradingDraft.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item),
+    })
   }
   const removeDraftComponent = (subjectId: number, index: number) => {
     setDraftComponents((current) => ({
@@ -509,6 +541,7 @@ export function AcademicsPage() {
     resultsQuery,
     electiveQuery,
     gradingQuery,
+    defaultGradingQuery,
   ].find((query) => query.isError)
 
   return (
@@ -1021,9 +1054,9 @@ export function AcademicsPage() {
                     <div className="overflow-x-auto">
                       <h3 className="mb-2 font-semibold">Published result summary</h3>
                       {resultsQuery.isPending ? <LoadingState label="Loading published results" /> : null}
-                      <table className="w-full min-w-[560px] text-left text-sm">
+                      <table className="w-full min-w-[800px] text-left text-sm">
                         <thead className="text-xs uppercase tracking-wide text-slate-500">
-                          <tr><th className="px-3 py-2">Student</th><th className="px-3 py-2">Marks</th><th className="px-3 py-2">Percentage</th><th className="px-3 py-2">Grade</th><th className="px-3 py-2">Result</th></tr>
+                          <tr><th className="px-3 py-2">Student</th><th className="px-3 py-2">Marks</th><th className="px-3 py-2">Percentage</th><th className="px-3 py-2">Grade</th><th className="px-3 py-2">Result</th><th className="px-3 py-2">Subject breakdown</th></tr>
                         </thead>
                         <tbody>
                           {(resultsQuery.data ?? []).map((result) => {
@@ -1035,6 +1068,19 @@ export function AcademicsPage() {
                                 <td className="px-3 py-2">{formatPercent(result.percentage)}</td>
                                 <td className="px-3 py-2 font-semibold">{result.grade}</td>
                                 <td className="px-3 py-2">{result.status}</td>
+                                <td className="px-3 py-2">
+                                  <details>
+                                    <summary className="cursor-pointer text-teal-800">View subjects</summary>
+                                    <ul className="mt-2 grid gap-1">
+                                      {result.subjects.map((subject) => (
+                                        <li key={subject.subject_id}>
+                                          {subject.subject_name}: {subject.obtained_marks} / {subject.max_marks}
+                                          {' · '}{formatPercent(subject.percentage)} · Grade {subject.grade} · {subject.status}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </details>
+                                </td>
                               </tr>
                             )
                           })}
@@ -1051,10 +1097,25 @@ export function AcademicsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Default grading scale</CardTitle>
-              <CardDescription>The scale is configurable. Ranges must cover 0–100 without gaps or overlaps.</CardDescription>
+              <CardTitle>Class grading scale</CardTitle>
+              <CardDescription>
+                Grades use the selected class scale. Ranges must cover 0–100 without gaps or overlaps;
+                a new scale starts with the default ranges.
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
+              <label className="grid max-w-sm gap-1.5 text-sm font-medium">
+                Grading scale code
+                <Input
+                  maxLength={50}
+                  onChange={(event) => {
+                    setGradingScaleOverride({ classId: activeClassId, code: event.target.value })
+                    setGradingDraftState(null)
+                  }}
+                  placeholder="DEFAULT"
+                  value={gradingScaleCode}
+                />
+              </label>
               {currentGradingDraft?.map((rule, index) => (
                 <div className="grid gap-3 sm:grid-cols-4" key={`${rule.grade}-${index}`}>
                   <label className="grid gap-1 text-xs font-medium text-slate-600">
@@ -1094,6 +1155,9 @@ export function AcademicsPage() {
                   </label>
                 </div>
               ))}
+              {!currentGradingDraft ? (
+                <p className="text-sm text-slate-500">The grading scale could not be loaded.</p>
+              ) : null}
               <div className="flex justify-end">
                 <Button
                   disabled={!currentGradingDraft || saveGrading.isPending}

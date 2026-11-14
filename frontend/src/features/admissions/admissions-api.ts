@@ -5,7 +5,7 @@ import {
   requestPublicData,
 } from '@/lib/api/api-client'
 import { requestPaginated } from '@/lib/api/pagination'
-import type { ListParams } from '@/features/school/school-api'
+import type { ListParams, Student } from '@/features/school/school-api'
 
 export type InquiryStatus =
   | 'PENDING'
@@ -209,6 +209,7 @@ export type EnrollmentResult = {
   class_id: number
   section: string | null
   academic_year: string
+  stream: Student['stream']
   roll_number: number
 }
 
@@ -468,11 +469,11 @@ export const admissionsApi = {
         data: { rejection_reason },
       })
     },
-    enroll(id: number, classId: number) {
+    enroll(id: number, classId: number, stream: Student['stream'] = null) {
       return requestData<EnrollmentResult>({
         method: 'POST',
         url: `/inquiry-admissions/${id}/enroll`,
-        data: { class_id: classId },
+        data: { class_id: classId, stream },
       })
     },
     requiredDocuments() {

@@ -6,6 +6,8 @@ export type TeachingAssignment = {
   subject_id: number
   class_name: string
   subject_name: string
+  section: string | null
+  academic_year: string
 }
 
 export type AssignmentAttachment = {
@@ -126,19 +128,6 @@ export const rolePortalApi = {
       return requestData<TeachingAssignment[]>({
         method: 'GET',
         url: '/teachers/me/class-subjects',
-      })
-    },
-    add(classId: number, subjectId: number) {
-      return requestData<{ class_id: number; subject_id: number }>({
-        method: 'POST',
-        url: '/teachers/me/class-subjects',
-        params: { class_id: classId, subject_id: subjectId },
-      })
-    },
-    remove(classId: number, subjectId: number) {
-      return requestData<null>({
-        method: 'DELETE',
-        url: `/teachers/me/class-subjects/${classId}/${subjectId}`,
       })
     },
   },

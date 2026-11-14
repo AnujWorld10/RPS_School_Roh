@@ -2,8 +2,11 @@ from sqlalchemy import exists, false, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PaginatedResult, PaginationParams
+from app.models.class_model import Class
 from app.models.student import Student
 from app.models.student_inquiry import StudentInquiry
+from app.models.subject import TeacherClassSubject
+from app.models.teacher import Teacher, TeacherClass
 from app.models.user import User
 from app.repositories.base import BaseRepository
 
@@ -76,11 +79,51 @@ class StudentRepository(BaseRepository[Student]):
         return self.paginate(stmt, params)
 
     def _ownership_filter(self, user: User, role_codes: set[str]):
-        scoped_roles = {"STUDENT", "PARENT"}
+        if role_codes.intersection({"ADMIN", "SUPER_ADMIN"}):
+            return None
+
+        scoped_roles = {"STUDENT", "PARENT", "TEACHER"}
         if not role_codes.intersection(scoped_roles):
             return None
 
         filters = []
+        if "TEACHER" in role_codes:
+            teacher_id = (
+                select(Teacher.id)
+                .where(
+                    Teacher.user_id == user.id,
+                    Teacher.status == "active",
+                )
+                .scalar_subquery()
+            )
+            filters.append(
+                exists(
+                    select(Class.id).where(
+                        or_(
+                            Class.id == Student.class_id,
+                            Class.id == Student.current_class_id,
+                        ),
+                        Class.deleted_at.is_(None),
+                        or_(
+                            Class.class_teacher_id == teacher_id,
+                            exists(
+                                select(TeacherClassSubject.teacher_id).where(
+                                    TeacherClassSubject.teacher_id == teacher_id,
+                                    TeacherClassSubject.class_id == Class.id,
+                                    TeacherClassSubject.is_active.is_(True),
+                                )
+                            ),
+                            exists(
+                                select(TeacherClass.teacher_id).where(
+                                    TeacherClass.teacher_id == teacher_id,
+                                    TeacherClass.class_id == Class.id,
+                                )
+                            ),
+                        ),
+                    )
+                )
+            )
+
         if "STUDENT" in role_codes:
             linked_student_id = self.session.scalar(
                 select(Student.id)

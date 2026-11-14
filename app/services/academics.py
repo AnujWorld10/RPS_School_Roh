@@ -1,10 +1,11 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import (
+    AuthorizationException,
     BusinessRuleException,
     ConflictException,
     NotFoundException,
@@ -18,6 +19,7 @@ from app.models.academics import (
     ExaminationSubject,
     GradingRule,
     StudentMark,
+    StudentSubjectResult,
     StudentSubjectSelection,
 )
 from app.models.class_model import Class
@@ -34,6 +36,7 @@ from app.schemas.academics import (
     SubjectOfferingRequest,
 )
 from app.services.audit import AuditService
+from app.utils.academic_levels import normalize_stream, senior_grade_for_class_name
 
 CENT = Decimal("0.01")
 
@@ -100,6 +103,13 @@ class AcademicService:
         request: Request,
     ) -> dict:
         school_class = self._get_class(class_id)
+        stream = payload.stream
+        if senior_grade_for_class_name(school_class.name) is not None and stream is not None:
+            stream = normalize_stream(stream)
+            if stream not in {"science", "commerce", "humanities"}:
+                raise ValidationException(
+                    "Senior class subjects must use science, commerce, or humanities streams"
+                )
         subject = self.session.get(Subject, subject_id)
         if not subject or not subject.is_active:
             raise NotFoundException("Active subject not found")
@@ -124,13 +134,13 @@ class AcademicService:
                     class_id=class_id,
                     subject_id=subject_id,
                     subject_type=payload.subject_type,
-                    stream=payload.stream,
+                    stream=stream,
                     is_active=payload.is_active,
                 )
                 self.session.add(offering)
             else:
                 offering.subject_type = payload.subject_type
-                offering.stream = payload.stream
+                offering.stream = stream
                 offering.is_active = payload.is_active
             self.audit.log(
                 action="academics.offering.configure",
@@ -141,7 +151,7 @@ class AcademicService:
                     "class_id": class_id,
                     "subject_id": subject_id,
                     "subject_type": payload.subject_type,
-                    "stream": payload.stream,
+                    "stream": stream,
                     "is_active": payload.is_active,
                 },
                 request=request,
@@ -234,6 +244,7 @@ class AcademicService:
                 ClassSubject.class_id == student.class_id,
                 ClassSubject.is_active.is_(True),
                 Subject.is_active.is_(True),
+                *self._student_stream_conditions(student),
             )
             .order_by(Subject.name)
         ).all()
@@ -262,6 +273,9 @@ class AcademicService:
         student = self._get_student(student_id)
         if not student.class_id:
             raise BusinessRuleException("Student is not assigned to a class")
+        school_class = self._get_class(student.class_id)
+        if senior_grade_for_class_name(school_class.name) is not None and not student.stream:
+            raise BusinessRuleException("Assign a grade 11 or 12 stream before selecting electives")
         if student.status != StudentStatus.ACTIVE.value:
             raise BusinessRuleException("Electives can only be assigned to an active student")
         if len(subject_ids) != len(set(subject_ids)):
@@ -275,6 +289,7 @@ class AcademicService:
                 ClassSubject.is_active.is_(True),
                 ClassSubject.subject_type.in_(("elective", "optional")),
                 Subject.is_active.is_(True),
+                *self._student_stream_conditions(student),
             )
         ).all()
         if len(offerings) != len(subject_ids):
@@ -412,12 +427,36 @@ class AcademicService:
             )
         return self.get_examination(examination.id)
 
-    def list_examinations(self, class_id: int | None = None) -> list[Examination]:
+    def list_examinations(
+        self,
+        class_id: int | None,
+        current_user: User,
+    ) -> list[Examination]:
         query = select(Examination).options(
             selectinload(Examination.subjects).selectinload(ExaminationSubject.components)
         )
         if class_id is not None:
             query = query.where(Examination.class_id == class_id)
+        teacher_id = self._teacher_id_for_user(current_user)
+        if teacher_id is not None:
+            query = (
+                query.join(ExaminationSubject)
+                .join(
+                    TeacherClassSubject,
+                    (TeacherClassSubject.class_id == ExaminationSubject.class_id)
+                    & (TeacherClassSubject.subject_id == ExaminationSubject.subject_id),
+                )
+                .where(
+                    TeacherClassSubject.teacher_id == teacher_id,
+                    TeacherClassSubject.is_active.is_(True),
+                    or_(
+                        ExaminationSubject.teacher_id.is_(None),
+                        ExaminationSubject.teacher_id == teacher_id,
+                    ),
+                    Examination.status.in_(("scheduled", "published", "locked")),
+                )
+                .distinct()
+            )
         return list(self.session.scalars(query.order_by(Examination.start_date.desc())).all())
 
     def get_examination(self, examination_id: int) -> Examination:
@@ -429,6 +468,58 @@ class AcademicService:
         if not examination:
             raise NotFoundException("Examination not found")
         return examination
+
+    def get_examination_for_user(self, examination_id: int, current_user: User) -> Examination:
+        examination = self.get_examination(examination_id)
+        visible_subjects = self.visible_examination_subjects(examination, current_user)
+        if not visible_subjects:
+            raise NotFoundException("Examination not found")
+        if self._teacher_id_for_user(current_user) is not None and examination.status == "draft":
+            raise NotFoundException("Examination not found")
+        return examination
+
+    def visible_examination_subjects(
+        self,
+        examination: Examination,
+        current_user: User,
+    ) -> list[ExaminationSubject]:
+        teacher_id = self._teacher_id_for_user(current_user)
+        if teacher_id is None:
+            return examination.subjects
+        return [
+            exam_subject
+            for exam_subject in examination.subjects
+            if self._teacher_can_manage_subject(teacher_id, exam_subject)
+        ]
+
+    def _teacher_id_for_user(self, current_user: User) -> int | None:
+        role_codes = {role.code for role in current_user.roles if role.is_active}
+        if role_codes.intersection({"ADMIN", "SUPER_ADMIN"}):
+            return None
+        if "TEACHER" not in role_codes:
+            raise AuthorizationException()
+        teacher = self.session.scalar(
+            select(Teacher).where(
+                Teacher.user_id == current_user.id,
+                Teacher.status == "active",
+            )
+        )
+        if not teacher:
+            raise AuthorizationException("An active teacher profile is required")
+        return teacher.id
+
+    def _teacher_can_manage_subject(
+        self,
+        teacher_id: int,
+        exam_subject: ExaminationSubject,
+    ) -> bool:
+        if exam_subject.teacher_id is not None and exam_subject.teacher_id != teacher_id:
+            return False
+        assignment = self.session.get(
+            TeacherClassSubject,
+            (teacher_id, exam_subject.class_id, exam_subject.subject_id),
+        )
+        return assignment is not None and assignment.is_active
 
     def schedule_examination(
         self,
@@ -455,19 +546,25 @@ class AcademicService:
         self,
         examination_id: int,
         payload: MarksBatchRequest,
-        actor_id: int,
+        current_user: User,
         request: Request,
     ) -> dict:
-        examination = self.get_examination(examination_id)
+        examination = self.get_examination_for_user(examination_id, current_user)
         if examination.status != "scheduled":
             raise BusinessRuleException("Marks can only be entered for a scheduled examination")
+        teacher_id = self._teacher_id_for_user(current_user)
         with transaction(self.session):
-            self._save_marks(examination, payload.marks, actor_id)
+            self._save_marks(
+                examination,
+                payload.marks,
+                current_user.id,
+                teacher_id=teacher_id,
+            )
             self.audit.log(
                 action="academics.marks.enter",
                 entity_type="examination",
                 entity_id=examination.id,
-                actor_user_id=actor_id,
+                actor_user_id=current_user.id,
                 new_values={"mark_count": len(payload.marks)},
                 request=request,
             )
@@ -542,29 +639,99 @@ class AcademicService:
             )
         return self.get_examination(examination_id)
 
-    def list_results(self, examination_id: int) -> list[dict]:
-        examination = self.get_examination(examination_id)
+    def list_results(self, examination_id: int, current_user: User) -> list[dict]:
+        examination = self.get_examination_for_user(examination_id, current_user)
         if examination.status not in ("published", "locked"):
             raise BusinessRuleException("Examination results are not published")
+        teacher_id = self._teacher_id_for_user(current_user)
+        visible_subject_ids = {
+            exam_subject.id
+            for exam_subject in self.visible_examination_subjects(examination, current_user)
+        }
+        school_class = self._get_class(examination.class_id)
+        grading_rules = self.list_grading_rules(school_class.grading_scale_code)
         results = self.session.scalars(
             select(ExaminationResult)
             .where(ExaminationResult.examination_id == examination_id)
             .order_by(ExaminationResult.student_id)
         ).all()
-        return [
-            {
+        data = []
+        for result in results:
+            subjects = self.session.execute(
+                select(StudentSubjectResult, ExaminationSubject, Subject)
+                .join(
+                    ExaminationSubject,
+                    ExaminationSubject.id == StudentSubjectResult.examination_subject_id,
+                )
+                .join(Subject, Subject.id == ExaminationSubject.subject_id)
+                .where(
+                    StudentSubjectResult.student_id == result.student_id,
+                    ExaminationSubject.examination_id == examination_id,
+                )
+                .order_by(Subject.name)
+            ).all()
+            if teacher_id is not None:
+                subjects = [
+                    row for row in subjects if row[1].id in visible_subject_ids
+                ]
+                if not subjects:
+                    continue
+                total_max = sum(
+                    (subject_result.max_marks for subject_result, _, _ in subjects),
+                    Decimal("0"),
+                )
+                total_obtained = sum(
+                    (subject_result.obtained_marks for subject_result, _, _ in subjects),
+                    Decimal("0"),
+                )
+                percentage = (total_obtained / total_max * 100).quantize(
+                    CENT,
+                    rounding=ROUND_HALF_UP,
+                )
+                grade = self._grade_for_percentage(grading_rules, percentage)
+                result_status = (
+                    "FAIL"
+                    if any(
+                        subject_result.result_status == "FAIL"
+                        for subject_result, _, _ in subjects
+                    )
+                    else "PASS"
+                )
+            else:
+                total_max = result.total_max_marks
+                total_obtained = result.total_obtained_marks
+                percentage = result.percentage
+                grade = result.grade
+                result_status = result.result_status
+            data.append({
                 "student_id": result.student_id,
-                "total_max_marks": result.total_max_marks,
-                "total_obtained_marks": result.total_obtained_marks,
-                "percentage": result.percentage,
-                "grade": result.grade,
-                "status": result.result_status,
-            }
-            for result in results
-        ]
+                "total_max_marks": total_max,
+                "total_obtained_marks": total_obtained,
+                "percentage": percentage,
+                "grade": grade,
+                "status": result_status,
+                "subjects": [
+                    {
+                        "subject_id": exam_subject.subject_id,
+                        "subject_name": subject.name,
+                        "max_marks": subject_result.max_marks,
+                        "obtained_marks": subject_result.obtained_marks,
+                        "percentage": subject_result.percentage,
+                        "grade": subject_result.grade,
+                        "status": subject_result.result_status,
+                    }
+                    for subject_result, exam_subject, subject in subjects
+                ],
+            })
+        return data
 
-    def examination_roster(self, examination_id: int) -> list[dict]:
-        examination = self.get_examination(examination_id)
+    def examination_roster(
+        self,
+        examination_id: int,
+        current_user: User,
+    ) -> list[dict]:
+        examination = self.get_examination_for_user(examination_id, current_user)
+        visible_subjects = self.visible_examination_subjects(examination, current_user)
         students = self.session.scalars(
             select(Student)
             .where(
@@ -575,7 +742,7 @@ class AcademicService:
             .order_by(Student.roll_number, Student.first_name, Student.id)
         ).all()
         component_ids = [
-            component.id for subject in examination.subjects for component in subject.components
+            component.id for subject in visible_subjects for component in subject.components
         ]
         existing_marks = self.session.scalars(
             select(StudentMark).where(
@@ -587,7 +754,7 @@ class AcademicService:
         data = []
         for student in students:
             subjects = []
-            for exam_subject in examination.subjects:
+            for exam_subject in visible_subjects:
                 if not self._student_is_eligible_for_subject(student.id, exam_subject):
                     continue
                 subject = self.session.get(Subject, exam_subject.subject_id)
@@ -663,6 +830,19 @@ class AcademicService:
                 )
                 .order_by(Subject.name, ExaminationComponent.name)
             ).all()
+            subject_rows = self.session.execute(
+                select(StudentSubjectResult, ExaminationSubject, Subject)
+                .join(
+                    ExaminationSubject,
+                    ExaminationSubject.id == StudentSubjectResult.examination_subject_id,
+                )
+                .join(Subject, Subject.id == ExaminationSubject.subject_id)
+                .where(
+                    StudentSubjectResult.student_id == student.id,
+                    ExaminationSubject.examination_id == examination.id,
+                )
+                .order_by(Subject.name)
+            ).all()
             data.append(
                 {
                     "examination_id": examination.id,
@@ -675,6 +855,18 @@ class AcademicService:
                     "percentage": result.percentage,
                     "grade": result.grade,
                     "status": result.result_status,
+                    "subjects": [
+                        {
+                            "subject_id": exam_subject.subject_id,
+                            "subject_name": subject.name,
+                            "max_marks": subject_result.max_marks,
+                            "obtained_marks": subject_result.obtained_marks,
+                            "percentage": subject_result.percentage,
+                            "grade": subject_result.grade,
+                            "status": subject_result.result_status,
+                        }
+                        for subject_result, exam_subject, subject in subject_rows
+                    ],
                     "marks": [
                         {
                             "subject_id": exam_subject.subject_id,
@@ -694,7 +886,7 @@ class AcademicService:
         return list(
             self.session.scalars(
                 select(GradingRule)
-                .where(GradingRule.scale_code == scale_code)
+                .where(GradingRule.scale_code == scale_code.strip().upper())
                 .order_by(GradingRule.minimum_percentage)
             ).all()
         )
@@ -706,7 +898,8 @@ class AcademicService:
         actor_id: int,
         request: Request,
     ) -> list[GradingRule]:
-        if not scale_code.strip() or len(scale_code) > 50:
+        scale_code = scale_code.strip().upper()
+        if not scale_code or len(scale_code) > 50:
             raise ValidationException("Scale code must be between 1 and 50 characters")
         with transaction(self.session):
             self.session.query(GradingRule).filter(GradingRule.scale_code == scale_code).delete()
@@ -730,7 +923,37 @@ class AcademicService:
             )
         return self.list_grading_rules(scale_code)
 
-    def _save_marks(self, examination: Examination, rows, actor_id: int) -> None:
+    def assign_grading_scale(
+        self,
+        class_id: int,
+        scale_code: str,
+        actor_id: int,
+        request: Request,
+    ) -> dict:
+        school_class = self._get_class(class_id)
+        scale_code = scale_code.strip().upper()
+        if not self.list_grading_rules(scale_code):
+            raise NotFoundException("Grading scale not found")
+        with transaction(self.session):
+            school_class.grading_scale_code = scale_code
+            self.audit.log(
+                action="academics.grading.assign",
+                entity_type="class",
+                entity_id=school_class.id,
+                actor_user_id=actor_id,
+                new_values={"grading_scale_code": scale_code},
+                request=request,
+            )
+        return {"class_id": school_class.id, "scale_code": scale_code}
+
+    def _save_marks(
+        self,
+        examination: Examination,
+        rows,
+        actor_id: int,
+        *,
+        teacher_id: int | None = None,
+    ) -> None:
         component_ids = {row.component_id for row in rows}
         components = self.session.scalars(
             select(ExaminationComponent)
@@ -759,6 +982,13 @@ class AcademicService:
         for row in rows:
             component = component_by_id[row.component_id]
             exam_subject = self.session.get(ExaminationSubject, component.examination_subject_id)
+            if teacher_id is not None and not self._teacher_can_manage_subject(
+                teacher_id,
+                exam_subject,
+            ):
+                raise AuthorizationException(
+                    "Teachers may enter marks only for their assigned subjects"
+                )
             if not self._student_is_eligible_for_subject(row.student_id, exam_subject):
                 raise ValidationException(
                     "Marks can only be entered for a student's enrolled or selected subjects"
@@ -818,15 +1048,28 @@ class AcademicService:
         ).all()
         if not students:
             raise BusinessRuleException("There are no active students in the examination class")
-        rules = self.list_grading_rules("DEFAULT")
+        school_class = self._get_class(examination.class_id)
+        rules = self.list_grading_rules(school_class.grading_scale_code)
         if not rules:
-            raise BusinessRuleException("The default grading scale is not configured")
+            raise BusinessRuleException(
+                f"The {school_class.grading_scale_code} grading scale is not configured"
+            )
         result_by_student = {
             result.student_id: result
             for result in self.session.scalars(
                 select(ExaminationResult).where(ExaminationResult.examination_id == examination.id)
             ).all()
         }
+        exam_subject_ids = [subject.id for subject in subjects]
+        existing_subject_results = self.session.scalars(
+            select(StudentSubjectResult).where(
+                StudentSubjectResult.examination_subject_id.in_(exam_subject_ids)
+            )
+        ).all()
+        subject_result_by_key = {
+            (row.student_id, row.examination_subject_id): row for row in existing_subject_results
+        }
+        calculated_subject_keys: set[tuple[int, int]] = set()
         for student in students:
             total_max = Decimal("0")
             total_obtained = Decimal("0")
@@ -872,6 +1115,24 @@ class AcademicService:
                 )
                 if subject_score < adjusted_pass_mark:
                     subject_passed = False
+                subject_percentage = (
+                    subject_score * Decimal("100") / subject_max
+                ).quantize(CENT, rounding=ROUND_HALF_UP)
+                subject_grade = self._grade_for_percentage(rules, subject_percentage)
+                subject_result = subject_result_by_key.get((student.id, exam_subject.id))
+                if subject_result is None:
+                    subject_result = StudentSubjectResult(
+                        examination_subject_id=exam_subject.id,
+                        student_id=student.id,
+                    )
+                    self.session.add(subject_result)
+                    subject_result_by_key[(student.id, exam_subject.id)] = subject_result
+                subject_result.max_marks = subject_max
+                subject_result.obtained_marks = subject_score
+                subject_result.percentage = subject_percentage
+                subject_result.grade = subject_grade
+                subject_result.result_status = "PASS" if subject_passed else "FAIL"
+                calculated_subject_keys.add((student.id, exam_subject.id))
                 total_max += subject_max
                 total_obtained += subject_score
                 passed = passed and subject_passed
@@ -882,16 +1143,7 @@ class AcademicService:
             percentage = (total_obtained * Decimal("100") / total_max).quantize(
                 CENT, rounding=ROUND_HALF_UP
             )
-            grade = next(
-                (
-                    rule.grade
-                    for rule in rules
-                    if rule.minimum_percentage <= percentage <= rule.maximum_percentage
-                ),
-                None,
-            )
-            if grade is None:
-                raise BusinessRuleException("Grading scale does not cover the result percentage")
+            grade = self._grade_for_percentage(rules, percentage)
             result = result_by_student.get(student.id)
             if result is None:
                 result = ExaminationResult(
@@ -904,6 +1156,9 @@ class AcademicService:
             result.percentage = percentage
             result.grade = grade
             result.result_status = "PASS" if passed else "FAIL"
+        for key, subject_result in subject_result_by_key.items():
+            if key not in calculated_subject_keys:
+                self.session.delete(subject_result)
 
     def _student_is_eligible_for_subject(
         self,
@@ -912,6 +1167,17 @@ class AcademicService:
     ) -> bool:
         offering = self.session.get(ClassSubject, (exam_subject.class_id, exam_subject.subject_id))
         if offering is None:
+            return False
+        student = self.session.get(Student, student_id)
+        if student is None:
+            return False
+        school_class = self.session.get(Class, exam_subject.class_id)
+        if (
+            school_class is not None
+            and senior_grade_for_class_name(school_class.name) is not None
+            and normalize_stream(offering.stream) is not None
+            and normalize_stream(offering.stream) != normalize_stream(student.stream)
+        ):
             return False
         if offering.subject_type == "mandatory":
             return True
@@ -925,6 +1191,36 @@ class AcademicService:
                 )
             )
             is not None
+        )
+
+    @staticmethod
+    def _grade_for_percentage(rules: list[GradingRule], percentage: Decimal) -> str:
+        grade = next(
+            (
+                rule.grade
+                for rule in rules
+                if rule.minimum_percentage <= percentage <= rule.maximum_percentage
+            ),
+            None,
+        )
+        if grade is None:
+            raise BusinessRuleException("Grading scale does not cover the result percentage")
+        return grade
+
+    def _student_stream_conditions(self, student: Student):
+        school_class = self.session.get(Class, student.class_id) if student.class_id else None
+        if (
+            school_class is None
+            or senior_grade_for_class_name(school_class.name) is None
+        ):
+            return ()
+        if not student.stream:
+            return (ClassSubject.stream.is_(None),)
+        return (
+            or_(
+                ClassSubject.stream.is_(None),
+                func.lower(ClassSubject.stream) == normalize_stream(student.stream),
+            ),
         )
 
     def _get_class(self, class_id: int) -> Class:

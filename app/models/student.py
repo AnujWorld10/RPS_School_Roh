@@ -85,6 +85,11 @@ class Student(Base, TimestampMixin, SoftDeleteMixin):
         nullable=True,
         comment="Active academic year for roll number scope",
     )
+    stream: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+        comment="Academic stream for senior secondary enrollment",
+    )
     roll_number: Mapped[int | None] = mapped_column(
         Integer,
         nullable=True,

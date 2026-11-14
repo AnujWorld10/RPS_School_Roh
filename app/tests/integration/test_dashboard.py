@@ -16,7 +16,7 @@ def create_inquiry(client, db_session, name: str) -> StudentInquiry:
         "gender": "female",
         "father_name": f"Parent {name}",
         "dob": "2017-01-02",
-        "parent_mobile": f"+9198765432{len(name):02d}",
+        "parent_mobile": "9123456789",
         "email": f"{name.lower()}@example.com",
         "address": "1 School Road",
         "last_school": "Previous School",

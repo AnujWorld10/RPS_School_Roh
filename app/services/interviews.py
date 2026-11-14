@@ -3,9 +3,13 @@ Business logic for scheduling interviews and recording results.
 """
 
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import BusinessRuleException, NotFoundException
 from app.core.transactions import transaction
 from app.models.enums import InquiryStatus, InterviewResult
@@ -49,6 +53,14 @@ class InterviewService:
             raise BusinessRuleException(
                 f"Cannot schedule interview while inquiry status is {inquiry.status}",
             )
+        school_timezone = ZoneInfo(get_settings().school_timezone)
+        scheduled_at = datetime.combine(
+            payload.schedule_date,
+            payload.schedule_time,
+            tzinfo=school_timezone,
+        )
+        if scheduled_at < datetime.now(school_timezone):
+            raise BusinessRuleException("Interview date and time cannot be in the past.")
         if payload.interviewer_teacher_id:
             teacher = self.teachers.get_by_id(payload.interviewer_teacher_id)
             if not teacher:

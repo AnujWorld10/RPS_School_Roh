@@ -84,6 +84,7 @@ def create_student(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_permissions("students.create"))],
+    _: Annotated[User, Depends(require_roles("ADMIN", "SUPER_ADMIN", "ADMISSION_OFFICER"))],
 ):
     student = StudentService(db).create_student(payload, current_user.id, request)
     return success_response(
@@ -155,6 +156,7 @@ def update_student(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_permissions("students.update"))],
+    _: Annotated[User, Depends(require_roles("ADMIN", "SUPER_ADMIN", "ADMISSION_OFFICER"))],
 ):
     student = StudentService(db).update_student(student_id, payload, current_user.id, request)
     return success_response(
@@ -170,6 +172,7 @@ def delete_student(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_permissions("students.delete"))],
+    _: Annotated[User, Depends(require_roles("ADMIN", "SUPER_ADMIN"))],
 ):
     StudentService(db).soft_delete(student_id, current_user.id, request)
     return success_response("Student deleted successfully", None, request)
@@ -182,6 +185,7 @@ def update_student_status(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_permissions("students.update"))],
+    _: Annotated[User, Depends(require_roles("ADMIN", "SUPER_ADMIN", "ADMISSION_OFFICER"))],
 ):
     student = StudentService(db).update_status(
         student_id,
@@ -204,6 +208,7 @@ def assign_student_class(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_permissions("students.update"))],
+    _: Annotated[User, Depends(require_roles("ADMIN", "SUPER_ADMIN", "ADMISSION_OFFICER"))],
 ):
     student = StudentService(db).assign_class(student_id, payload, current_user.id, request)
     return success_response(
