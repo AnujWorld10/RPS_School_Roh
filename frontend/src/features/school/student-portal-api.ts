@@ -13,6 +13,7 @@ export type StudentPortalProfile = {
   class_name: string | null
   section: string | null
   academic_year: string | null
+  stream: 'science' | 'commerce' | 'humanities' | null
   email: string
   phone: string | null
   address: string | null

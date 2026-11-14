@@ -170,6 +170,7 @@ export function StudentPortalPage() {
                     : null}
                 />
                 <ProfileField label="Academic year" value={profile.data.academic_year} />
+                <ProfileField label="Stream" value={profile.data.stream} />
                 <ProfileField label="Registered email" value={profile.data.email} />
                 <ProfileField label="Contact number" value={profile.data.phone} />
                 <ProfileField label="Admission date" value={formatDate(profile.data.admission_date)} />
@@ -252,6 +253,32 @@ export function StudentPortalPage() {
                               <p className="text-xs text-slate-600">{Number(result.percentage).toFixed(2)}% · Grade {result.grade} · {result.status}</p>
                             </div>
                           </div>
+                          {result.subjects.length > 0 ? (
+                            <div className="mt-3 overflow-x-auto">
+                              <table className="w-full min-w-[520px] text-left text-sm">
+                                <thead className="text-xs uppercase tracking-wide text-slate-500">
+                                  <tr>
+                                    <th className="py-2">Subject</th>
+                                    <th className="py-2">Marks</th>
+                                    <th className="py-2">Percentage</th>
+                                    <th className="py-2">Grade</th>
+                                    <th className="py-2">Result</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {result.subjects.map((subject) => (
+                                    <tr className="border-t border-slate-100" key={subject.subject_id}>
+                                      <td className="py-2">{subject.subject_name}</td>
+                                      <td className="py-2">{subject.obtained_marks} / {subject.max_marks}</td>
+                                      <td className="py-2">{Number(subject.percentage).toFixed(2)}%</td>
+                                      <td className="py-2 font-semibold">{subject.grade}</td>
+                                      <td className="py-2">{subject.status}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : null}
                           <div className="mt-3 overflow-x-auto">
                             <table className="w-full min-w-[420px] text-left text-sm">
                               <thead className="text-xs uppercase tracking-wide text-slate-500">

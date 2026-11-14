@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchField } from '@/components/ui/search-field'
 import { admissionsApi, type Inquiry, type InquiryStatus, type Interview } from '@/features/admissions/admissions-api'
+import { formatInterviewDate, formatInterviewTime } from '@/lib/school-date-time'
 import { schoolApi } from '@/features/school/school-api'
 import { toApiError } from '@/lib/api/api-error'
 import { useAuth } from '@/features/auth/auth-context'
@@ -34,12 +35,39 @@ const statusOptions: InquiryStatus[] = [
 
 const scheduleSchema = z.object({
   schedule_date: z.string().min(1),
-  schedule_time: z.string().min(1),
+  schedule_hour: z.string().regex(/^(?:[1-9]|1[0-2])$/, 'Select an hour.'),
+  schedule_minute: z.string().regex(/^[0-5]\d$/, 'Select a valid minute.'),
+  schedule_meridiem: z.enum(['AM', 'PM']),
   location: z.string().trim().min(1).max(255),
   mode: z.enum(['ONLINE', 'OFFLINE']),
   remarks: z.string().optional(),
+}).superRefine((values, context) => {
+  const apiTime = toApiTime(values.schedule_hour, values.schedule_minute, values.schedule_meridiem)
+  if (!values.schedule_date || apiTime === null) return
+  const scheduledAt = new Date(`${values.schedule_date}T${apiTime}:00`)
+  if (scheduledAt < new Date()) {
+    context.addIssue({
+      code: 'custom',
+      path: ['schedule_date'],
+      message: 'Interview date and time cannot be in the past.',
+    })
+  }
 })
 type ScheduleValues = z.infer<typeof scheduleSchema>
+
+function toApiTime(hourValue: string, minute: string, meridiem: string): string | null {
+  if (!/^(?:[1-9]|1[0-2])$/.test(hourValue) || !/^[0-5]\d$/.test(minute)) return null
+  if (meridiem !== 'AM' && meridiem !== 'PM') return null
+  const hour = Number(hourValue) % 12 + (meridiem === 'PM' ? 12 : 0)
+  return `${String(hour).padStart(2, '0')}:${minute}`
+}
+
+function localDateValue(value: Date) {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
 
 function ScheduleInterviewDialog({
   inquiry,
@@ -52,6 +80,7 @@ function ScheduleInterviewDialog({
 }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
+  const minimumDate = localDateValue(new Date())
   const [teacherId, setTeacherId] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const canReadTeachers = user?.permissions?.includes('teachers.read') ?? false
@@ -65,13 +94,32 @@ function ScheduleInterviewDialog({
   })
   const form = useForm<ScheduleValues>({
     resolver: zodResolver(scheduleSchema),
-    defaultValues: { schedule_date: '', schedule_time: '', location: '', mode: 'OFFLINE', remarks: '' },
+    defaultValues: {
+      schedule_date: '',
+      schedule_hour: '',
+      schedule_minute: '00',
+      schedule_meridiem: 'AM',
+      location: '',
+      mode: 'OFFLINE',
+      remarks: '',
+    },
   })
   const mutation = useMutation({
     mutationFn: (values: ScheduleValues) => {
       if (!inquiry) throw new Error('Select an inquiry before scheduling.')
+      const scheduleTime = toApiTime(
+        values.schedule_hour,
+        values.schedule_minute,
+        values.schedule_meridiem,
+      )
+      if (scheduleTime === null) {
+        throw new Error('Select a valid 12-hour interview time.')
+      }
       return admissionsApi.interviews.schedule(inquiry.id, {
-        ...values,
+        schedule_date: values.schedule_date,
+        schedule_time: scheduleTime,
+        location: values.location,
+        mode: values.mode,
         remarks: values.remarks || undefined,
         ...(teacherId ? { interviewer_teacher_id: Number(teacherId) } : {}),
       })
@@ -103,10 +151,49 @@ function ScheduleInterviewDialog({
         mutation.mutate(values)
       })}>
         <FormField error={form.formState.errors.schedule_date?.message} label="Interview date" required>
-          {({ id, describedBy }) => <Input id={id} type="date" aria-describedby={describedBy} {...form.register('schedule_date')} />}
+          {({ id, describedBy }) => <Input id={id} min={minimumDate} type="date" aria-describedby={describedBy} {...form.register('schedule_date')} />}
         </FormField>
-        <FormField error={form.formState.errors.schedule_time?.message} label="Interview start time" required>
-          {({ id, describedBy }) => <Input id={id} type="time" aria-describedby={describedBy} {...form.register('schedule_time')} />}
+        <FormField
+          error={
+            form.formState.errors.schedule_hour?.message
+            ?? form.formState.errors.schedule_minute?.message
+          }
+          label="Interview start time (12-hour format)"
+          required
+        >
+          {({ id, describedBy }) => (
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                aria-describedby={describedBy}
+                aria-label="Interview hour"
+                className="h-10 min-w-0 rounded-lg border border-input bg-white px-3 text-sm"
+                id={id}
+                {...form.register('schedule_hour')}
+              >
+                <option value="">Hour</option>
+                {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
+                  <option key={hour} value={hour}>{hour}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Interview minute"
+                className="h-10 min-w-0 rounded-lg border border-input bg-white px-3 text-sm"
+                {...form.register('schedule_minute')}
+              >
+                {Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0')).map((minute) => (
+                  <option key={minute} value={minute}>{minute}</option>
+                ))}
+              </select>
+              <select
+                aria-label="AM or PM"
+                className="h-10 min-w-0 rounded-lg border border-input bg-white px-3 text-sm"
+                {...form.register('schedule_meridiem')}
+              >
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          )}
         </FormField>
         <FormField error={form.formState.errors.location?.message} label="Location or meeting details" required>
           {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...form.register('location')} />}
@@ -289,7 +376,7 @@ export function InterviewsPage() {
                 {interviewsQuery.data.map((interview) => (
                   <article className="grid gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_auto]" key={interview.id}>
                     <div className="grid gap-1 text-sm">
-                      <h3 className="font-semibold">{interview.schedule_date} at {interview.schedule_time} · {interview.mode}</h3>
+                      <h3 className="font-semibold">{formatInterviewDate(interview.schedule_date)} at {formatInterviewTime(interview.schedule_time)} · {interview.mode}</h3>
                       <p>{interview.location}</p>
                       <p className="text-slate-600">Result: {interview.result}{interview.interviewer_teacher_id ? ` · Interviewer ID ${interview.interviewer_teacher_id}` : ''}</p>
                       {interview.remarks ? <p className="text-slate-600">Notes: {interview.remarks}</p> : null}

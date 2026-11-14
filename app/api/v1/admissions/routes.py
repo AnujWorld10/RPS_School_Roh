@@ -252,7 +252,11 @@ def enroll_student(
     current_user: Annotated[User, Depends(require_permissions("enrollment.create"))],
 ):
     result = EnrollmentService(db).enroll_student(
-        admission_id, current_user.id, request, class_id=payload.class_id
+        admission_id,
+        current_user.id,
+        request,
+        class_id=payload.class_id,
+        stream=payload.stream,
     )
     return success_response(
         "Student enrolled successfully",

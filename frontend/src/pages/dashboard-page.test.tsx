@@ -143,7 +143,7 @@ describe('dashboard', () => {
     expect(screen.getByText('Document review')).toBeInTheDocument()
     expect(screen.getAllByText('Upcoming interviews')).toHaveLength(2)
     expect(screen.getByText('Taylor Applicant · INQ202600012')).toBeInTheDocument()
-    expect(screen.getByText(/2026-11-07 at 10:30:00 · OFFLINE/)).toBeInTheDocument()
+    expect(screen.getByText(/Saturday, 2026-11-07 at 10:30 AM · OFFLINE/)).toBeInTheDocument()
     expect(screen.getByText(/school local time \(Asia\/Kolkata\)/i)).toBeInTheDocument()
     expect(screen.getByText('Showing the next 1 of 6 interviews.')).toBeInTheDocument()
   })

@@ -14,10 +14,15 @@ from app.models.enums import ClassStatus, UserStatus
 from app.models.permission import Permission, RolePermission
 from app.models.role import Role, UserRole
 from app.models.student import Student
+from app.models.subject import ClassSubject, Subject
+from app.models.teacher import Teacher
 from app.models.user import User
 from app.repositories.tokens import RefreshTokenRepository
 
 DEFAULT_CLASSES: list[tuple[str, str | None, str, int]] = [
+    ("Nursery", "A", "2026-2027", 40),
+    ("LKG", "A", "2026-2027", 40),
+    ("UKG", "A", "2026-2027", 40),
     ("1st Grade", "A", "2026-2027", 40),
     ("2nd Grade", "A", "2026-2027", 40),
     ("3rd Grade", "A", "2026-2027", 40),
@@ -28,7 +33,61 @@ DEFAULT_CLASSES: list[tuple[str, str | None, str, int]] = [
     ("8th Grade", "A", "2026-2027", 40),
     ("9th Grade", "A", "2026-2027", 40),
     ("10th Grade", "A", "2026-2027", 40),
+    ("11th Grade", "A", "2026-2027", 40),
+    ("12th Grade", "A", "2026-2027", 40),
 ]
+
+CURRICULUM_SUBJECTS = (
+    ("ENG", "English", "Language"),
+    ("HIN", "Hindi", "Language"),
+    ("MATH", "Mathematics", "Core"),
+    ("EVS", "Environmental Studies", "Core"),
+    ("SCI", "Science", "Core"),
+    ("SOC", "Social Studies", "Core"),
+    ("COMP", "Computer Science", "Technology"),
+    ("ART", "Art and Craft", "Creative"),
+    ("PE", "Physical Education", "Wellbeing"),
+    ("PHY", "Physics", "Science"),
+    ("CHEM", "Chemistry", "Science"),
+    ("BIO", "Biology", "Science"),
+    ("MATH_SCI", "Mathematics", "Science"),
+    ("ACC", "Accountancy", "Commerce"),
+    ("BUS", "Business Studies", "Commerce"),
+    ("MATH_COM", "Mathematics", "Commerce"),
+    ("ECON_COM", "Economics", "Commerce"),
+    ("HIST", "History", "Humanities"),
+    ("GEO", "Geography", "Humanities"),
+    ("POL", "Political Science", "Humanities"),
+    ("ECON_HUM", "Economics", "Humanities"),
+)
+
+_GRADE_SUBJECTS = {
+    "Nursery": ("ENG", "MATH", "EVS", "ART", "PE"),
+    "LKG": ("ENG", "MATH", "EVS", "ART", "PE"),
+    "UKG": ("ENG", "HIN", "MATH", "EVS", "ART", "PE"),
+    "primary": ("ENG", "HIN", "MATH", "EVS", "COMP", "ART", "PE"),
+    "middle": ("ENG", "HIN", "MATH", "SCI", "SOC", "COMP", "PE"),
+    "secondary": ("ENG", "HIN", "MATH", "SCI", "SOC", "COMP", "PE"),
+    "senior_common": ("ENG", "PE"),
+}
+
+_SENIOR_STREAM_SUBJECTS = {
+    "science": ("PHY", "CHEM", "MATH_SCI", "BIO", "COMP"),
+    "commerce": ("ACC", "BUS", "ECON_COM", "MATH_COM"),
+    "humanities": ("HIST", "GEO", "POL", "ECON_HUM"),
+}
+_GRADE_ORDINALS = {
+    "1st Grade": 1,
+    "2nd Grade": 2,
+    "3rd Grade": 3,
+    "4th Grade": 4,
+    "5th Grade": 5,
+    "6th Grade": 6,
+    "7th Grade": 7,
+    "8th Grade": 8,
+    "9th Grade": 9,
+    "10th Grade": 10,
+}
 
 logger = logging.getLogger("app.seed")
 
@@ -49,6 +108,8 @@ def seed_database(session: Session | None = None) -> None:
         _seed_business_id_sequences(session)
         _seed_classes(session)
         _seed_grading_rules(session)
+        if owns_session:
+            _seed_curriculum(session)
         session.commit()
     except Exception:
         session.rollback()
@@ -145,6 +206,25 @@ def _seed_business_id_sequences(session: Session) -> None:
                 last_value=last_value,
             )
         )
+    sequence = session.get(BusinessIDSequence, "teacher")
+    if sequence is None:
+        teacher_ids = session.execute(select(Teacher.id, Teacher.employee_no)).all()
+        generated_values = [
+            int(employee_no[len("RPS-TCH-") :])
+            for _, employee_no in teacher_ids
+            if employee_no.startswith("RPS-TCH-")
+            and employee_no[len("RPS-TCH-") :].isdigit()
+        ]
+        last_value = max(
+            [teacher_id for teacher_id, _ in teacher_ids] + generated_values,
+            default=0,
+        )
+        session.add(
+            BusinessIDSequence(
+                sequence_name="teacher",
+                last_value=last_value,
+            )
+        )
 
 
 def _seed_classes(session: Session) -> None:
@@ -170,7 +250,75 @@ def _seed_classes(session: Session) -> None:
                 is_active=True,
             )
         )
-    logger.info("seeded default school classes (grades 1–10)")
+    logger.info("seeded default school classes (Nursery–grade 12)")
+
+
+def _seed_curriculum(session: Session) -> None:
+    subjects_by_code = {
+        subject.code: subject
+        for subject in session.scalars(select(Subject)).all()
+    }
+    for code, name, category in CURRICULUM_SUBJECTS:
+        if code not in subjects_by_code:
+            subject = Subject(code=code, name=name, category=category, subject_type="mandatory")
+            session.add(subject)
+            session.flush()
+            subjects_by_code[code] = subject
+
+    classes = session.scalars(
+        select(Class).where(Class.deleted_at.is_(None), Class.is_active.is_(True))
+    ).all()
+    existing_offerings = {
+        (class_id, subject_id)
+        for class_id, subject_id in session.execute(
+            select(ClassSubject.class_id, ClassSubject.subject_id)
+        )
+    }
+    for school_class in classes:
+        name = school_class.name.strip()
+        if name in ("Nursery", "LKG", "UKG"):
+            subject_codes = _GRADE_SUBJECTS[name]
+            stream_by_subject: dict[str, str | None] = {}
+        elif name == "11th Grade" or name == "12th Grade":
+            subject_codes = _GRADE_SUBJECTS["senior_common"] + tuple(
+                code
+                for stream_codes in _SENIOR_STREAM_SUBJECTS.values()
+                for code in stream_codes
+            )
+            stream_by_subject = {
+                code: stream
+                for stream, stream_codes in _SENIOR_STREAM_SUBJECTS.items()
+                for code in stream_codes
+            }
+        else:
+            ordinal = _GRADE_ORDINALS.get(name)
+            if ordinal is None:
+                continue
+            subject_codes = (
+                _GRADE_SUBJECTS["primary"]
+                if ordinal <= 5
+                else _GRADE_SUBJECTS["middle"]
+                if ordinal <= 8
+                else _GRADE_SUBJECTS["secondary"]
+            )
+            stream_by_subject = {}
+
+        for code in dict.fromkeys(subject_codes):
+            subject = subjects_by_code[code]
+            offering_key = (school_class.id, subject.id)
+            if offering_key not in existing_offerings:
+                session.add(
+                    ClassSubject(
+                        class_id=school_class.id,
+                        subject_id=subject.id,
+                        subject_type="mandatory",
+                        stream=stream_by_subject.get(code),
+                        is_active=True,
+                    )
+                )
+                existing_offerings.add(offering_key)
+    session.flush()
+    logger.info("seeded the default subject catalog and class curricula")
 
 
 def _seed_grading_rules(session: Session) -> None:

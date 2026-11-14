@@ -164,6 +164,8 @@ class RolePortalService:
                     TeacherClassSubject.subject_id,
                     Class.name,
                     Subject.name,
+                    Class.section,
+                    Class.academic_year,
                 )
                 .join(Class, Class.id == TeacherClassSubject.class_id)
                 .join(Subject, Subject.id == TeacherClassSubject.subject_id)

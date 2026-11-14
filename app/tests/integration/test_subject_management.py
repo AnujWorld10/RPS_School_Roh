@@ -164,7 +164,7 @@ def test_class_readiness_requires_class_teacher_and_active_subjects(db_session):
     assert readiness.active_subject_ids == [subject.id]
 
 
-def test_class_teacher_is_unique_and_can_be_replaced(db_session):
+def test_class_teacher_can_serve_multiple_sections_and_be_replaced(db_session):
     first_class = _create_class(db_session)
     second_class = _create_class(db_session, name="Grade 6")
     first_teacher = _create_teacher(db_session)
@@ -172,9 +172,8 @@ def test_class_teacher_is_unique_and_can_be_replaced(db_session):
     service = ClassService(db_session)
 
     service.assign_class_teacher(first_class.id, first_teacher.id, 1, _request())
-    with pytest.raises(ConflictException, match="only one class"):
-        service.assign_class_teacher(second_class.id, first_teacher.id, 1, _request())
-    assert service.get_class(second_class.id).class_teacher_id is None
+    service.assign_class_teacher(second_class.id, first_teacher.id, 1, _request())
+    assert service.get_class(second_class.id).class_teacher_id == first_teacher.id
 
     service.assign_class_teacher(
         first_class.id,
@@ -224,6 +223,122 @@ def test_teacher_class_subject_requires_class_offering_and_prevents_duplicates(d
     readiness = teachers.academic_readiness(teacher.id)
     assert readiness["ready"] is True
     assert readiness["assignments"][0]["subject_id"] == subject.id
+
+
+def test_teacher_ids_profiles_and_assignment_history_are_managed(
+    client,
+    db_session,
+    auth_headers,
+):
+    teacher_payload = {
+        "first_name": "Generated",
+        "middle_name": "ID",
+        "last_name": "Teacher",
+        "email": "generated.teacher@example.com",
+        "phone": "9876543210",
+        "joining_date": "2026-04-01",
+        "initial_password": "StrongTeacher@123",
+        "designation": "Mathematics Teacher",
+        "department": "Secondary",
+        "qualification": "B.Ed",
+        "experience_years": 4.5,
+    }
+    created = client.post(
+        "/api/v1/teachers",
+        headers=auth_headers,
+        json=teacher_payload,
+    )
+    assert created.status_code == 201, created.json()
+    teacher = created.json()["data"]
+    assert teacher["employee_no"] == "RPS-TCH-00001"
+    assert teacher["designation"] == "Mathematics Teacher"
+    assert teacher["experience_years"] == 4.5
+
+    updated = client.put(
+        f"/api/v1/teachers/{teacher['id']}",
+        headers=auth_headers,
+        json={
+            "date_of_birth": "1994-08-12",
+            "gender": "female",
+            "current_address": "12 School Road",
+            "city": "Roh",
+            "postal_code": "700001",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["data"]["date_of_birth"] == "1994-08-12"
+    assert updated.json()["data"]["current_address"] == "12 School Road"
+
+    school_class = _create_class(db_session, name="Teacher History Grade")
+    subject = _create_subject(db_session, code="HIST-1", name="History")
+    ClassService(db_session).assign_subject(school_class.id, subject.id, 1, _request())
+    assignment = client.post(
+        f"/api/v1/teachers/{teacher['id']}/class-subjects",
+        headers=auth_headers,
+        json={"class_id": school_class.id, "subject_id": subject.id},
+    )
+    assert assignment.status_code == 201
+    class_teacher_assignment = client.post(
+        f"/api/v1/classes/{school_class.id}/class-teacher",
+        headers=auth_headers,
+        json={"teacher_id": teacher["id"]},
+    )
+    assert class_teacher_assignment.status_code == 201
+
+    teacher_login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": teacher_payload["email"],
+            "password": teacher_payload["initial_password"],
+            "portal": "teacher",
+        },
+    )
+    assert teacher_login.status_code == 200
+    teacher_headers = {
+        "Authorization": f"Bearer {teacher_login.json()['data']['access_token']}"
+    }
+    profile = client.get("/api/v1/teachers/me/profile", headers=teacher_headers)
+    assert profile.status_code == 200
+    assert profile.json()["data"]["employee_no"] == "RPS-TCH-00001"
+    assert profile.json()["data"]["qualification"] == "B.Ed"
+
+    profile_update = client.put(
+        "/api/v1/teachers/me/profile",
+        headers=teacher_headers,
+        json={"current_address": "13 School Road"},
+    )
+    assert profile_update.status_code == 200
+    assert profile_update.json()["data"]["current_address"] == "13 School Road"
+
+    history = client.get("/api/v1/teachers/me/assignment-history", headers=teacher_headers)
+    assert history.status_code == 200
+    history_entries = history.json()["data"]
+    assert any(
+        entry["assignment_type"] == "subject"
+        and entry["action"] == "assigned"
+        and entry["class_name"] == "Teacher History Grade"
+        and entry["subject_name"] == "History"
+        for entry in history_entries
+    )
+    assert any(
+        entry["assignment_type"] == "class_teacher"
+        and entry["action"] == "assigned"
+        and entry["class_name"] == "Teacher History Grade"
+        for entry in history_entries
+    )
+
+    removed = client.delete(
+        f"/api/v1/teachers/{teacher['id']}/class-subjects/{school_class.id}/{subject.id}",
+        headers=auth_headers,
+    )
+    assert removed.status_code == 200
+    history = client.get("/api/v1/teachers/me/assignment-history", headers=teacher_headers)
+    subject_actions = [
+        entry["action"]
+        for entry in history.json()["data"]
+        if entry["assignment_type"] == "subject"
+    ]
+    assert subject_actions == ["unassigned", "assigned"]
 
 
 def test_students_require_ready_class_and_inherit_its_active_subjects(db_session):

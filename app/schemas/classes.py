@@ -62,6 +62,9 @@ class ClassResponse(ORMModel):
     name: str = Field(..., description="Class or grade name.")
     section: str | None = Field(..., description="Section identifier, if set.")
     academic_year: str = Field(..., description="Academic year.", examples=["2026-2027"])
+    grading_scale_code: str = Field(
+        ..., description="Grading scale used for this class.", examples=["DEFAULT"]
+    )
     capacity: int = Field(..., description="Maximum number of students.")
     status: ClassStatus = Field(..., description="Class state: active or inactive.")
 

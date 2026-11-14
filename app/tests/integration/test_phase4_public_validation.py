@@ -4,7 +4,7 @@ INQUIRY_PAYLOAD = {
     "gender": "female",
     "father_name": "Parent Phase",
     "dob": "2016-01-01",
-    "parent_mobile": "+919876543210",
+    "parent_mobile": "9123456789",
     "email": "phase4@example.com",
     "address": "123 School Road",
     "last_school": "Previous School",

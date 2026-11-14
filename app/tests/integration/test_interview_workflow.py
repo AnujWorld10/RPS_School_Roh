@@ -1,5 +1,11 @@
 """Integration and unit tests for interview scheduling and results workflow."""
 
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from app.core.config import get_settings
+from app.models.student_inquiry import StudentInquiry
+
 
 def test_interview_scheduling_requires_processing_status(client, db_session):
     """Scheduling interview should only work when inquiry is in PROCESSING status."""
@@ -10,8 +16,8 @@ def test_interview_scheduling_requires_processing_status(client, db_session):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "interview@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -54,9 +60,66 @@ def test_interview_requires_mode_and_date(db_session, auth_headers):
     # Validates that interview data is properly structured
 
 
-def test_interview_scheduled_date_cannot_be_in_past(db_session, auth_headers):
-    """Interview date cannot be scheduled in the past."""
-    # Would fail validation
+def test_interview_scheduled_date_and_time_cannot_be_in_past(client, db_session, auth_headers):
+    payload = {
+        "first_name": "Interview",
+        "last_name": "Time",
+        "gender": "male",
+        "father_name": "Parent",
+        "dob": "2016-01-01",
+        "parent_mobile": "9123456789",
+        "email": "interview.time@example.com",
+        "address": "123 School Road",
+        "last_school": "Example School",
+        "current_class": "Grade 5",
+        "admission_for_class": "Grade 6",
+    }
+    created = client.post("/api/v1/public/student/inquiry", json=payload)
+    assert created.status_code == 201, created.text
+    inquiry = db_session.query(StudentInquiry).filter_by(
+        inquiry_code=created.json()["data"]["inquiry_code"]
+    ).one()
+    start_review = client.post(
+        f"/api/v1/inquiries/{inquiry.id}/review/start",
+        headers=auth_headers,
+        json={"notes": "Prepare interview scheduling test."},
+    )
+    assert start_review.status_code == 200, start_review.text
+    process_review = client.post(
+        f"/api/v1/inquiries/{inquiry.id}/review/process",
+        headers=auth_headers,
+        json={"notes": "Ready to schedule an interview."},
+    )
+    assert process_review.status_code == 200, process_review.text
+
+    school_timezone = ZoneInfo(get_settings().school_timezone)
+    now = datetime.now(school_timezone)
+    past = now - timedelta(minutes=5)
+    past_schedule = client.post(
+        f"/api/v1/interviews/inquiries/{inquiry.id}/schedule",
+        headers=auth_headers,
+        json={
+            "schedule_date": past.date().isoformat(),
+            "schedule_time": past.strftime("%H:%M"),
+            "location": "Room 4",
+            "mode": "OFFLINE",
+        },
+    )
+    assert past_schedule.status_code == 422
+    assert past_schedule.json()["message"] == "Interview date and time cannot be in the past."
+
+    future = now + timedelta(days=1)
+    future_schedule = client.post(
+        f"/api/v1/interviews/inquiries/{inquiry.id}/schedule",
+        headers=auth_headers,
+        json={
+            "schedule_date": future.date().isoformat(),
+            "schedule_time": future.strftime("%H:%M"),
+            "location": "Room 4",
+            "mode": "OFFLINE",
+        },
+    )
+    assert future_schedule.status_code == 201, future_schedule.text
 
 
 def test_interview_result_null_until_completed(db_session):

@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.academics import (
     ExaminationCreateRequest,
+    GradingScaleAssignmentRequest,
     GradingScaleUpdateRequest,
     MarksBatchRequest,
     MarksCorrectionRequest,
@@ -19,7 +20,12 @@ from app.services.academics import AcademicService
 router = APIRouter(prefix="/academics", tags=["academics"])
 
 
-def _examination_data(examination) -> dict:
+def _examination_data(examination, user: User | None = None, service: AcademicService | None = None) -> dict:
+    subjects = (
+        service.visible_examination_subjects(examination, user)
+        if user is not None and service is not None
+        else examination.subjects
+    )
     return {
         "id": examination.id,
         "name": examination.name,
@@ -47,7 +53,7 @@ def _examination_data(examination) -> dict:
                     for component in subject.components
                 ],
             }
-            for subject in examination.subjects
+            for subject in subjects
         ],
     }
 
@@ -99,6 +105,23 @@ def assign_class_subject_teacher(
         request,
     )
     return success_response("Class subject teacher assigned successfully", data, request)
+
+
+@router.put("/classes/{class_id}/grading-scale")
+def assign_class_grading_scale(
+    class_id: int,
+    payload: GradingScaleAssignmentRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_permissions("academics.grading.manage"))],
+):
+    data = AcademicService(db).assign_grading_scale(
+        class_id,
+        payload.scale_code,
+        user.id,
+        request,
+    )
+    return success_response("Class grading scale assigned successfully", data, request)
 
 
 @router.get("/students/me/subjects")
@@ -168,13 +191,17 @@ def create_examination(
 def list_examinations(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("academics.examinations.manage"))],
+    user: Annotated[
+        User,
+        Depends(require_permissions("academics.examinations.manage", "academics.results.read")),
+    ],
     class_id: int | None = Query(default=None, gt=0),
 ):
-    examinations = AcademicService(db).list_examinations(class_id)
+    service = AcademicService(db)
+    examinations = service.list_examinations(class_id, user)
     return success_response(
         "Examinations fetched successfully",
-        [_examination_data(examination) for examination in examinations],
+        [_examination_data(examination, user, service) for examination in examinations],
         request,
     )
 
@@ -184,11 +211,17 @@ def get_examination(
     examination_id: int,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("academics.examinations.manage"))],
+    user: Annotated[
+        User,
+        Depends(require_permissions("academics.examinations.manage", "academics.results.read")),
+    ],
 ):
-    examination = AcademicService(db).get_examination(examination_id)
+    service = AcademicService(db)
+    examination = service.get_examination_for_user(examination_id, user)
     return success_response(
-        "Examination fetched successfully", _examination_data(examination), request
+        "Examination fetched successfully",
+        _examination_data(examination, user, service),
+        request,
     )
 
 
@@ -222,7 +255,7 @@ def enter_marks(
     data = AcademicService(db).enter_marks(
         examination_id,
         payload,
-        user.id,
+        user,
         request,
     )
     return success_response("Examination marks saved successfully", data, request)
@@ -233,9 +266,9 @@ def get_examination_roster(
     examination_id: int,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("academics.marks.manage"))],
+    user: Annotated[User, Depends(require_permissions("academics.marks.manage"))],
 ):
-    data = AcademicService(db).examination_roster(examination_id)
+    data = AcademicService(db).examination_roster(examination_id, user)
     return success_response("Examination roster fetched successfully", data, request)
 
 
@@ -299,9 +332,12 @@ def list_examination_results(
     examination_id: int,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permissions("academics.examinations.manage"))],
+    user: Annotated[
+        User,
+        Depends(require_permissions("academics.examinations.manage", "academics.results.read")),
+    ],
 ):
-    data = AcademicService(db).list_results(examination_id)
+    data = AcademicService(db).list_results(examination_id, user)
     return success_response("Published examination results fetched successfully", data, request)
 
 

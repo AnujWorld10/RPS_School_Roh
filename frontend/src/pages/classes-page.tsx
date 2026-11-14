@@ -289,7 +289,7 @@ function ClassManagementDialog({
 
       <section className="grid gap-3 rounded-lg border border-slate-200 p-4">
         <h3 className="text-sm font-semibold">Designated class teacher</h3>
-        <p className="text-xs text-slate-500">A teacher may be designated class teacher for only one class.</p>
+        <p className="text-xs text-slate-500">A teacher may be designated class teacher for multiple class sections.</p>
         {teachersQuery.error ? (
           <ErrorState description={toApiError(teachersQuery.error).message} onRetry={() => void teachersQuery.refetch()} />
         ) : (
@@ -480,7 +480,7 @@ export function ClassesPage() {
             }}>Add class</Button>
           </PermissionGate>
         }
-        description="Configure class sections, annual capacity, a single class teacher, and available subject offerings."
+        description="Configure class sections, annual capacity, a designated class teacher, and available subject offerings."
         title="Classes"
       />
       {successMessage ? <SuccessState title="Class operation completed" description={successMessage} /> : null}

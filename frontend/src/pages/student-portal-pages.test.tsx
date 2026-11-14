@@ -143,6 +143,7 @@ describe('student dashboard', () => {
       class_name: 'Grade 5',
       section: 'A',
       academic_year: '2026-2027',
+      stream: null,
       email: 'student@example.test',
       phone: '9000000001',
       address: '12 School Road',

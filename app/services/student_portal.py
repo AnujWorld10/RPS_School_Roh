@@ -157,6 +157,7 @@ class StudentPortalService:
             if school_class
             else None,
             academic_year=student.academic_year,
+            stream=student.stream,
             email=portal_user.email,
             phone=student.phone,
             address=admission.permanent_address

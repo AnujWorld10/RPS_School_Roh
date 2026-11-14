@@ -123,6 +123,7 @@ CUSTOM_RESPONSE_DATA = {
         False,
     ),
     "assign_class": ({"class_id": 1}, False),
+    "assign_class_grading_scale": ({"class_id": 1, "scale_code": "DEFAULT"}, False),
     "assign_subject": ({"subject_id": 1}, False),
     "assign_class_subject": ({"class_id": 1, "subject_id": 1}, False),
     "assign_class_teacher": ({"class_id": 1, "teacher_id": 1}, False),
@@ -564,10 +565,20 @@ def request_example(schema: dict[str, Any], components: dict[str, Any]) -> Any:
     return sample_value(schema, components)
 
 
+def iter_app_routes(routes=None, prefix: str = ""):
+    for route in app.routes if routes is None else routes:
+        included_router = getattr(route, "original_router", None)
+        if included_router is not None:
+            context = getattr(route, "include_context", None)
+            route_prefix = getattr(context, "prefix", "") if context else ""
+            yield from iter_app_routes(included_router.routes, prefix + route_prefix)
+            continue
+        yield prefix + getattr(route, "path", ""), route
+
+
 def endpoint_handler_names() -> dict[tuple[str, str], str]:
     handlers = {}
-    for route in app.routes:
-        path = getattr(route, "path", "")
+    for path, route in iter_app_routes():
         endpoint = getattr(route, "endpoint", None)
         if not endpoint:
             continue
@@ -633,7 +644,7 @@ def success_message(handler_name: str) -> str | None:
     handler = next(
         (
             route.endpoint
-            for route in app.routes
+            for _, route in iter_app_routes()
             if getattr(route, "endpoint", None) and route.endpoint.__name__ == handler_name
         ),
         None,
@@ -702,7 +713,7 @@ def authorization_requirement(handler_name: str | None) -> str:
     handler = next(
         (
             route.endpoint
-            for route in app.routes
+            for _, route in iter_app_routes()
             if getattr(route, "endpoint", None) and route.endpoint.__name__ == handler_name
         ),
         None,
