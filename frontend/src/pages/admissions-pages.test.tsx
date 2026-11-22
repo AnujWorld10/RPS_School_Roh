@@ -193,7 +193,7 @@ describe('admission lifecycle pages', () => {
     const dateOfBirth = screen.getByLabelText(/Date of birth/)
     expect(dateOfBirth).toHaveAttribute('max', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
     fireEvent.change(dateOfBirth, { target: { value: '2999-01-01' } })
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
     await user.type(screen.getByLabelText(/Residential address/), '12 North School Road')
     await user.type(screen.getByLabelText(/Last school/), 'Example Primary')
@@ -230,7 +230,7 @@ describe('admission lifecycle pages', () => {
     await user.selectOptions(screen.getByLabelText(/Gender/), 'female')
     await user.type(screen.getByLabelText(/Parent or guardian name/), 'Morgan Example')
     await user.type(screen.getByLabelText(/Date of birth/), '2016-03-12')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
     await user.type(screen.getByLabelText(/Residential address/), '12 North School Road')
     await user.type(screen.getByLabelText(/Last school/), 'Example Primary')
@@ -239,6 +239,9 @@ describe('admission lifecycle pages', () => {
     await user.click(screen.getByRole('button', { name: 'Submit inquiry' }))
 
     expect(await screen.findByText(/possible duplicate inquiry was rejected/)).toBeInTheDocument()
+    expect(admissionsApi.inquiries.create).toHaveBeenCalledWith(expect.objectContaining({
+      date_of_birth: '2016-03-12',
+    }))
     expect(screen.getByLabelText(/Student first name/)).toHaveValue('Taylor')
     expect(screen.getByLabelText(/Parent email/)).toHaveValue('parent@example.com')
   })

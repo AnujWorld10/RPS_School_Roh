@@ -778,16 +778,17 @@ stateDiagram-v2
   birth. The three names have whitespace collapsed and are case-folded; DOB is serialized as
   ISO date. The canonical identity JSON is SHA-256 hashed into `duplicate_key`. Email,
   phone, middle name, and gender are not part of duplicate identity.
-- The nullable unique index on `duplicate_key` is the concurrency guard for active keyed
-  inquiries. The repository also checks legacy rows without relying on a key. If a database
+- The nullable unique index on `duplicate_key` is the concurrency guard for keyed inquiries
+  in every workflow status. The repository also checks legacy rows without a key. If a database
   integrity error occurs during submission, the service checks whether a duplicate explains
   the conflict and returns the duplicate conflict when it does; unrelated integrity errors
   are not silently converted.
-- `REJECTED` and `INTERVIEW_FAIL` inquiries release the identity key and allow a new
-  application. Those original inquiry records remain locked; reapplication creates a new
-  inquiry. An identical first/last/guardian/DOB combination—including twins with identical
-  names and DOB—cannot be distinguished by the current identity fields and may be treated
-  as a duplicate; this requires a separate identity policy if it must be supported.
+- Duplicate identity applies across all statuses, including `REJECTED` and `INTERVIEW_FAIL`;
+  terminal inquiries retain their identity key and cannot be resubmitted as new inquiries.
+  Legacy terminal rows with null keys are checked against their stored identity fields.
+  An identical first/last/guardian/DOB combination—including twins with identical names and
+  DOB—cannot be distinguished by the current identity fields and may be treated as a duplicate;
+  this requires a separate identity policy if it must be supported.
 - An admission can be opened only after `INTERVIEW_PASS`. Creating it sets the admission
   to `submitted` and moves the inquiry to `DOCUMENT_PENDING`.
 - The four required document types are `progress_report`, `transfer_certificate`,
@@ -805,7 +806,7 @@ stateDiagram-v2
   inquiry rather than an edit to that locked record.
 
 The duplicate behavior is covered by unit tests for exact and case-insensitive matches,
-different names/DOB, reapplication after rejection/interview failure, and the service
+different names/DOB, terminal inquiries, legacy rows with null keys, and the service
 conflict path. A duplicate submission returns HTTP 409 with the standard error envelope;
 see the shared runtime error examples in the API reference.
 
@@ -826,7 +827,13 @@ see the shared runtime error examples in the API reference.
 - React Hook Form and Zod provide client-side field validation; forms disable native browser
   validation bubbles so field errors are displayed consistently. Backend validation remains
   authoritative, and its field-level error details are included in the shared API error.
-- Inquiry date of birth is validated as an ISO date and cannot be in the future.
+- Inquiry requests use `date_of_birth`; legacy request bodies using `dob` remain accepted.
+  Inquiry date of birth is validated as an ISO date and cannot be in the future.
+- Person names in inquiry, student, teacher, and user write requests accept alphabetic
+  characters and spaces only; digits and punctuation are rejected.
+- Contact numbers in write requests and public inquiry verification headers/forms must be
+  exactly 10 ASCII digits. Optional contact numbers may be omitted, but supplied empty or
+  formatted values are rejected.
 - Searchable relationship selectors support Arrow Up/Down, Home/End, Enter, Escape, and
   pointer selection. Record lists return to the last available page when a deletion empties
   the current page; pagination controls also normalize out-of-range display values.

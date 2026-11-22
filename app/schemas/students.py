@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.common import ORMModel
+from app.schemas.validators import normalize_person_name, validate_ten_digit_phone
 
 AcademicStream = Literal["science", "commerce", "humanities"]
 
@@ -32,8 +33,9 @@ class StudentCreateRequest(BaseModel):
     )
     phone: str | None = Field(
         default=None,
-        max_length=30,
-        description="Optional student or guardian phone number.",
+        min_length=10,
+        max_length=10,
+        description="Optional student or guardian phone number; exactly 10 digits.",
     )
     current_class_id: int | None = Field(
         default=None, gt=0, description="Optional ID of the student's current class.", examples=[1]
@@ -43,17 +45,31 @@ class StudentCreateRequest(BaseModel):
         description="Academic stream for grade 11 or 12: science, commerce, or humanities.",
     )
 
-    @field_validator("first_name", "last_name", "admission_no", "phone", mode="before")
+    @field_validator("admission_no", mode="before")
     @classmethod
     def strip_strings(cls, value: str | None) -> str | None:
         if isinstance(value, str):
             return value.strip()
         return value
 
+    @field_validator("first_name", "last_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
+
 
 class StudentUpdateRequest(BaseModel):
-    first_name: str | None = Field(default=None, description="Updated given name.")
-    last_name: str | None = Field(default=None, description="Updated family name.")
+    first_name: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Updated given name."
+    )
+    last_name: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Updated family name."
+    )
     date_of_birth: date | None = Field(
         default=None, description="Updated date of birth (YYYY-MM-DD).", examples=["2018-04-12"]
     )
@@ -65,7 +81,12 @@ class StudentUpdateRequest(BaseModel):
         default=None,
         description="Updated student or guardian email.",
     )
-    phone: str | None = Field(default=None, description="Updated contact phone number.")
+    phone: str | None = Field(
+        default=None,
+        min_length=10,
+        max_length=10,
+        description="Updated contact phone number; exactly 10 digits.",
+    )
     current_class_id: int | None = Field(
         default=None, gt=0, description="Updated current class ID.", examples=[1]
     )
@@ -74,19 +95,32 @@ class StudentUpdateRequest(BaseModel):
         description="Academic stream for grade 11 or 12: science, commerce, or humanities.",
     )
 
+    @field_validator("first_name", "last_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
+
 
 class TeacherAssignedStudentUpdateRequest(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
     email: EmailStr | None = None
-    phone: str | None = Field(default=None, max_length=30)
+    phone: str | None = Field(default=None, min_length=10, max_length=10)
 
-    @field_validator("first_name", "last_name", "phone", mode="before")
+    @field_validator("first_name", "last_name", mode="before")
     @classmethod
-    def strip_teacher_editable_fields(cls, value: str | None) -> str | None:
-        if isinstance(value, str):
-            return value.strip()
-        return value
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
 
 
 class StudentClassAssignRequest(BaseModel):

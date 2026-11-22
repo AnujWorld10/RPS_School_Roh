@@ -19,18 +19,24 @@ import { SearchField } from '@/components/ui/search-field'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api/api-error'
 import { seniorGradeForClassName } from '@/lib/academic-levels'
+import {
+  personNamePattern,
+  personNameValidationMessage,
+  tenDigitPhonePattern,
+  tenDigitPhoneValidationMessage,
+} from '@/lib/validation'
 import { useAuth } from '@/features/auth/auth-context'
 import { schoolApi, type Student } from '@/features/school/school-api'
 
 const pageSize = 10
 const studentSchema = z.object({
   admission_no: z.string().trim().max(50),
-  first_name: z.string().trim().min(1).max(100),
-  last_name: z.string().trim().min(1).max(100),
+  first_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
+  last_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
   date_of_birth: z.string().min(1),
   gender: z.enum(['male', 'female', 'other']),
   email: z.union([z.literal(''), z.string().email()]),
-  phone: z.string().trim().max(30),
+  phone: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage),
 })
 
 type StudentFormValues = z.infer<typeof studentSchema>

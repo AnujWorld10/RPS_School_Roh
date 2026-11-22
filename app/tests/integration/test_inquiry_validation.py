@@ -12,7 +12,7 @@ def get_unique_validation_payload(suffix=""):
         suffix = f"{time_ns() % 10_000_000:07d}"
     return {
         "first_name": "Test",
-        "last_name": f"Student{suffix}",
+        "last_name": "Student",
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
@@ -43,6 +43,55 @@ def test_inquiry_rejects_invalid_optional_student_mobile(client):
     response = client.post("/api/v1/public/student/inquiry", json=payload)
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("parent_mobile", ["123456789", "12345678901", "+9123456789"])
+def test_public_status_rejects_invalid_parent_mobile_header(client, parent_mobile):
+    response = client.get(
+        "/api/v1/public/student/inquiry/status/INQ202600001",
+        headers={
+            "X-Parent-Email": "parent@example.com",
+            "X-Parent-Mobile": parent_mobile,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_public_admission_rejects_invalid_parent_mobile(client):
+    response = client.post(
+        "/api/v1/public/student/admission",
+        data={
+            "inquiry_code": "INQ202600001",
+            "email": "parent@example.com",
+            "parent_mobile": "12345678901",
+            "class_id": "1",
+            "academic_year": "2026-2027",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_terminal_legacy_inquiry_blocks_duplicate_submission(client, db_session):
+    from app.models.student_inquiry import StudentInquiry
+
+    payload = get_unique_validation_payload()
+    initial = client.post("/api/v1/public/student/inquiry", json=payload)
+    assert initial.status_code == 201
+
+    inquiry = (
+        db_session.query(StudentInquiry)
+        .filter_by(inquiry_code=initial.json()["data"]["inquiry_code"])
+        .one()
+    )
+    inquiry.status = "REJECTED"
+    inquiry.duplicate_key = None
+    db_session.commit()
+
+    duplicate = client.post("/api/v1/public/student/inquiry", json=payload)
+
+    assert duplicate.status_code == 409
 
 
 def test_inquiry_with_invalid_email_format_fails(client):
@@ -120,10 +169,10 @@ def test_inquiry_with_very_long_name_succeeds(client):
 
 
 def test_inquiry_with_special_characters_in_name_succeeds(client):
-    """POST /public/student/inquiry with special characters in name succeeds."""
+    """Names may contain Unicode letters and spaces."""
     payload = {
-        "first_name": "José-María",
-        "last_name": "O'Connor",
+        "first_name": "José María",
+        "last_name": "O Connor",
         "gender": "male",
         "father_name": "François",
         "dob": "2016-01-01",
@@ -137,6 +186,24 @@ def test_inquiry_with_special_characters_in_name_succeeds(client):
     }
     response = client.post("/api/v1/public/student/inquiry", json=payload)
     assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("first_name", "Aarav2"),
+        ("middle_name", "Kumar!"),
+        ("last_name", "Sharma-Khan"),
+        ("father_name", "Rohit_3"),
+    ],
+)
+def test_inquiry_rejects_name_digits_and_symbols(client, field, value):
+    payload = get_unique_validation_payload()
+    payload[field] = value
+
+    response = client.post("/api/v1/public/student/inquiry", json=payload)
+
+    assert response.status_code == 422
 
 
 def test_inquiry_with_percentage_gt_100_fails(client):
@@ -206,10 +273,10 @@ def test_inquiry_code_prefix_is_INQ(client):
 def test_inquiry_code_is_unique(client):
     """POST /public/student/inquiry returns unique inquiry codes."""
     payload1 = {
-        "first_name": "Unique1",
-        "last_name": f"Student{time_ns() % 10_000_000:07d}",
+        "first_name": "Unique",
+        "last_name": "Student",
         "gender": "male",
-        "father_name": "Parent1",
+        "father_name": "Parent",
         "dob": "2015-01-01",
         "student_mobile": "9876543210",
         "parent_mobile": "9123456789",
@@ -220,10 +287,10 @@ def test_inquiry_code_is_unique(client):
         "admission_for_class": "Grade 6",
     }
     payload2 = {
-        "first_name": "Unique2",
-        "last_name": f"Student{time_ns() % 10_000_000:07d}",
+        "first_name": "Second",
+        "last_name": "Student",
         "gender": "female",
-        "father_name": "Parent2",
+        "father_name": "Guardian",
         "dob": "2015-02-01",
         "student_mobile": "9876543211",
         "parent_mobile": "9123456788",
@@ -258,9 +325,9 @@ def test_status_check_inquiry_code_is_case_insensitive(client):
     suffix = f"{time_ns() % 10_000_000:07d}"
     payload = {
         "first_name": "Case",
-        "last_name": f"Test{suffix}",
+        "last_name": "Test",
         "gender": "male",
-        "father_name": f"Parent{suffix}",
+        "father_name": "Parent",
         "dob": "2016-01-01",
         "student_mobile": "9876543210",
         "parent_mobile": "9123456789",

@@ -19,6 +19,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { admissionsApi, type Inquiry, type InquiryStatus } from '@/features/admissions/admissions-api'
 import { schoolApi } from '@/features/school/school-api'
 import { toApiError } from '@/lib/api/api-error'
+import {
+  personNamePattern,
+  personNameValidationMessage,
+  tenDigitPhonePattern,
+  tenDigitPhoneValidationMessage,
+} from '@/lib/validation'
 import { useAuth } from '@/features/auth/auth-context'
 
 function localDateString(date: Date) {
@@ -74,17 +80,17 @@ function statusLabel(status: string) {
 }
 
 const inquirySchema = z.object({
-  first_name: z.string().trim().min(1).max(100),
-  middle_name: z.string().trim().max(100).optional(),
-  last_name: z.string().trim().min(1).max(100),
+  first_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
+  middle_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  last_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
   gender: z.enum(['male', 'female', 'other']),
-  father_name: z.string().trim().min(1).max(200),
-  dob: z.iso.date().refine(
+  father_name: z.string().trim().min(1).max(200).regex(personNamePattern, personNameValidationMessage),
+  date_of_birth: z.iso.date().refine(
     (value) => value <= localDateString(new Date()),
     'Date of birth cannot be in the future.',
   ),
-  student_mobile: z.string().trim().max(30).optional(),
-  parent_mobile: z.string().trim().min(5).max(30),
+  student_mobile: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage).optional(),
+  parent_mobile: z.string().trim().regex(tenDigitPhonePattern, tenDigitPhoneValidationMessage),
   email: z.string().email(),
   address: z.string().trim().min(5),
   last_school: z.string().trim().min(1).max(255),
@@ -100,7 +106,7 @@ const initialInquiryValues: InquiryFormValues = {
   last_name: '',
   gender: 'male',
   father_name: '',
-  dob: '',
+  date_of_birth: '',
   student_mobile: '',
   parent_mobile: '',
   email: '',
@@ -193,8 +199,8 @@ function InquiryCreateDialog({
         <FormField error={form.formState.errors.father_name?.message} label="Parent or guardian name" required>
           {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...form.register('father_name')} />}
         </FormField>
-        <FormField error={form.formState.errors.dob?.message} label="Date of birth" required>
-          {({ id, describedBy }) => <Input id={id} max={localDateString(new Date())} type="date" aria-describedby={describedBy} {...form.register('dob')} />}
+        <FormField error={form.formState.errors.date_of_birth?.message} label="Date of birth" required>
+          {({ id, describedBy }) => <Input id={id} max={localDateString(new Date())} type="date" aria-describedby={describedBy} {...form.register('date_of_birth')} />}
         </FormField>
         <FormField error={form.formState.errors.parent_mobile?.message} label="Parent mobile" required>
           {({ id, describedBy }) => <Input id={id} type="tel" aria-describedby={describedBy} {...form.register('parent_mobile')} />}

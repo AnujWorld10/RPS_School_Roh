@@ -39,7 +39,8 @@ def test_dashboard_summary_returns_live_status_counts_and_timezone_aware_upcomin
     auth_headers,
 ):
     for index, admission_status in enumerate(AdmissionStatus):
-        inquiry = create_inquiry(client, db_session, f"Applicant{index}")
+        applicant_name = f"Applicant{chr(ord('A') + index)}"
+        inquiry = create_inquiry(client, db_session, applicant_name)
         db_session.add(
             InquiryAdmission(
                 admission_code=f"ADM2026{index:05d}",

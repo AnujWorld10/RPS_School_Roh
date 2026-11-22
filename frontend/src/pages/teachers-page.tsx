@@ -18,21 +18,27 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { EmptyState, ErrorState, LoadingState, SuccessState } from '@/components/ui/async-state'
 import { toApiError } from '@/lib/api/api-error'
+import {
+  personNamePattern,
+  personNameValidationMessage,
+  tenDigitPhonePattern,
+  tenDigitPhoneValidationMessage,
+} from '@/lib/validation'
 import type { ApiPagination } from '@/lib/api/types'
 import { useAuth } from '@/features/auth/auth-context'
 import { schoolApi, type Teacher, type TeacherCreate } from '@/features/school/school-api'
 
 const pageSize = 10
 const teacherSchema = z.object({
-  first_name: z.string().trim().min(1).max(100),
-  middle_name: z.string().trim().max(100),
-  last_name: z.string().trim().min(1).max(100),
+  first_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
+  middle_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage),
+  last_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
   email: z.string().email(),
-  phone: z.string().trim().min(5).max(30),
+  phone: z.string().trim().regex(tenDigitPhonePattern, tenDigitPhoneValidationMessage),
   joining_date: z.string().min(1),
   date_of_birth: z.string(),
   gender: z.string(),
-  alternate_phone: z.string(),
+  alternate_phone: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage),
   designation: z.string(),
   department: z.string(),
   qualification: z.string(),

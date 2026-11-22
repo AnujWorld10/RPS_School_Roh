@@ -8,11 +8,11 @@ def get_unique_admission_payload(suffix=""):
     if not suffix:
         suffix = f"{time_ns() % 10_000_000:07d}"
     return {
-        "first_name": f"John{suffix}",
+        "first_name": "John",
         "middle_name": "Paul",
-        "last_name": f"Smith{suffix}",
+        "last_name": "Smith",
         "gender": "male",
-        "father_name": f"Robert{suffix}",
+        "father_name": "Robert",
         "dob": "2016-05-15",
         "student_mobile": "9876543210",
         "parent_mobile": "9123456789",

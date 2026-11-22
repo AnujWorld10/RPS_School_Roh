@@ -10,6 +10,7 @@ from app.models.enums import (
     TeacherStatus,
 )
 from app.schemas.common import ORMModel
+from app.schemas.validators import normalize_person_name, validate_ten_digit_phone
 
 
 class TeacherCreateRequest(BaseModel):
@@ -19,9 +20,9 @@ class TeacherCreateRequest(BaseModel):
     email: EmailStr = Field(..., description="Teacher's work email address.")
     phone: str = Field(
         ...,
-        min_length=5,
-        max_length=30,
-        description="Teacher's contact phone number.",
+        min_length=10,
+        max_length=10,
+        description="Teacher's contact phone number; exactly 10 digits.",
     )
     joining_date: date = Field(
         ..., description="Employment start date (YYYY-MM-DD).", examples=["2026-04-01"]
@@ -37,7 +38,7 @@ class TeacherCreateRequest(BaseModel):
     )
     date_of_birth: date | None = None
     gender: str | None = Field(default=None, max_length=30)
-    alternate_phone: str | None = Field(default=None, max_length=30)
+    alternate_phone: str | None = Field(default=None, min_length=10, max_length=10)
     designation: str | None = Field(default=None, max_length=100)
     department: str | None = Field(default=None, max_length=100)
     qualification: str | None = Field(default=None, max_length=255)
@@ -50,11 +51,6 @@ class TeacherCreateRequest(BaseModel):
     postal_code: str | None = Field(default=None, max_length=20)
 
     @field_validator(
-        "first_name",
-        "middle_name",
-        "last_name",
-        "phone",
-        "alternate_phone",
         "designation",
         "department",
         "qualification",
@@ -72,6 +68,16 @@ class TeacherCreateRequest(BaseModel):
             return value.strip()
         return value
 
+    @field_validator("first_name", "middle_name", "last_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", "alternate_phone", mode="before")
+    @classmethod
+    def validate_phone_numbers(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
+
     @model_validator(mode="after")
     def validate_login_options(self) -> "TeacherCreateRequest":
         if self.user_id is not None and self.initial_password is not None:
@@ -80,19 +86,28 @@ class TeacherCreateRequest(BaseModel):
 
 
 class TeacherUpdateRequest(BaseModel):
-    first_name: str | None = Field(default=None, description="Updated given name.")
+    first_name: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Updated given name."
+    )
     middle_name: str | None = Field(default=None, max_length=100)
-    last_name: str | None = Field(default=None, description="Updated family name.")
+    last_name: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Updated family name."
+    )
     email: EmailStr | None = Field(
         default=None,
         description="Updated work email address.",
     )
-    phone: str | None = Field(default=None, description="Updated contact phone number.")
+    phone: str | None = Field(
+        default=None,
+        min_length=10,
+        max_length=10,
+        description="Updated contact phone number; exactly 10 digits.",
+    )
     joining_date: date | None = Field(default=None, description="Updated employment start date.")
     status: TeacherStatus | None = Field(
         default=None, description="Employment status: active, inactive, or resigned."
     )
-    alternate_phone: str | None = Field(default=None, max_length=30)
+    alternate_phone: str | None = Field(default=None, min_length=10, max_length=10)
     date_of_birth: date | None = None
     gender: str | None = Field(default=None, max_length=30)
     designation: str | None = Field(default=None, max_length=100)
@@ -106,11 +121,21 @@ class TeacherUpdateRequest(BaseModel):
     state: str | None = Field(default=None, max_length=100)
     postal_code: str | None = Field(default=None, max_length=20)
 
+    @field_validator("first_name", "middle_name", "last_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", "alternate_phone", mode="before")
+    @classmethod
+    def validate_phone_numbers(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
+
 
 class TeacherSelfUpdateRequest(BaseModel):
     email: EmailStr | None = Field(default=None, description="Updated sign-in and work email.")
-    phone: str | None = Field(default=None, max_length=30)
-    alternate_phone: str | None = Field(default=None, max_length=30)
+    phone: str | None = Field(default=None, min_length=10, max_length=10)
+    alternate_phone: str | None = Field(default=None, min_length=10, max_length=10)
     current_address: str | None = None
     permanent_address: str | None = None
     city: str | None = Field(default=None, max_length=100)
@@ -118,8 +143,6 @@ class TeacherSelfUpdateRequest(BaseModel):
     postal_code: str | None = Field(default=None, max_length=20)
 
     @field_validator(
-        "phone",
-        "alternate_phone",
         "current_address",
         "permanent_address",
         "city",
@@ -132,6 +155,11 @@ class TeacherSelfUpdateRequest(BaseModel):
         if isinstance(value, str):
             return value.strip()
         return value
+
+    @field_validator("phone", "alternate_phone", mode="before")
+    @classmethod
+    def validate_phone_numbers(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
 
 
 class SubjectAssignRequest(BaseModel):

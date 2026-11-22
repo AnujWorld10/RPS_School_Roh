@@ -112,6 +112,9 @@ def get_inquiry_status(
         str,
         Header(
             alias="X-Parent-Mobile",
+            min_length=10,
+            max_length=10,
+            pattern=r"^[0-9]{10}$",
             description="Parent/guardian mobile number supplied with the original inquiry.",
         ),
     ],
@@ -173,9 +176,12 @@ def submit_admission(
     parent_mobile: Annotated[
         str,
         Form(
-            min_length=5,
-            max_length=30,
-            description="Parent/guardian mobile number supplied with the original inquiry.",
+            min_length=10,
+            max_length=10,
+            pattern=r"^[0-9]{10}$",
+            description=(
+                "10-digit parent/guardian mobile number supplied with the original inquiry."
+            ),
         ),
     ],
     class_id: Annotated[
@@ -276,7 +282,10 @@ def upload_public_admission_document(
     db: Annotated[Session, Depends(get_db)],
     inquiry_code: Annotated[str, Form(min_length=5, max_length=20)],
     email: Annotated[EmailStr, Form()],
-    parent_mobile: Annotated[str, Form(min_length=5, max_length=30)],
+    parent_mobile: Annotated[
+        str,
+        Form(min_length=10, max_length=10, pattern=r"^[0-9]{10}$"),
+    ],
     document_type: Annotated[str, Form()],
     file: Annotated[UploadFile, File()],
 ):
@@ -320,7 +329,10 @@ def download_admission_letter(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     email: Annotated[EmailStr, Header(alias="X-Parent-Email")],
-    parent_mobile: Annotated[str, Header(alias="X-Parent-Mobile")],
+    parent_mobile: Annotated[
+        str,
+        Header(alias="X-Parent-Mobile", min_length=10, max_length=10, pattern=r"^[0-9]{10}$"),
+    ],
 )-> Response:
     from app.services.admission_letter import create_admission_letter
 

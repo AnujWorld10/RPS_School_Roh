@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.email import AppEmail
+from app.schemas.validators import normalize_person_name, validate_ten_digit_phone
 
 
 class UserRegisterRequest(BaseModel):
@@ -11,8 +12,9 @@ class UserRegisterRequest(BaseModel):
     email: AppEmail = Field(description="Unique email address used to sign in.")
     phone: str | None = Field(
         default=None,
-        max_length=30,
-        description="Optional contact phone number.",
+        min_length=10,
+        max_length=10,
+        description="Optional contact phone number; exactly 10 digits.",
     )
     password: str = Field(
         ...,
@@ -30,12 +32,15 @@ class UserRegisterRequest(BaseModel):
         examples=[["TEACHER"]],
     )
 
-    @field_validator("first_name", "last_name", "phone", mode="before")
+    @field_validator("first_name", "last_name", mode="before")
     @classmethod
-    def strip_strings(cls, value: str | None) -> str | None:
-        if isinstance(value, str):
-            return value.strip()
-        return value
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
 
 
 class LoginRequest(BaseModel):

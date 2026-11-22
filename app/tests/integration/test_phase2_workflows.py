@@ -148,7 +148,7 @@ def test_inquiry_lifecycle_transitions_commit_and_validate(db_session):
         rejection_reason="Not eligible",
     )
     assert rejected.status == InquiryStatus.REJECTED.value
-    assert rejected.duplicate_key is None
+    assert rejected.duplicate_key is not None
 
 
 def test_scheduled_interview_can_transition_to_failed(db_session):
@@ -163,7 +163,7 @@ def test_scheduled_interview_can_transition_to_failed(db_session):
     )
 
     assert failed.status == InquiryStatus.INTERVIEW_FAIL.value
-    assert failed.duplicate_key is None
+    assert failed.duplicate_key is not None
 
 
 @pytest.mark.parametrize(

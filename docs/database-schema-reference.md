@@ -689,7 +689,7 @@ Public admission inquiries and current workflow state.
 | `internal_notes` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Staff-only notes (Database comment) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
-| `duplicate_key` | `VARCHAR(64) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Application derives a normalized identity hash; null when reapplication is allowed. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Normalized applicant identity hash used to prevent duplicate active inquiries. (Model/field-name documentation) |
+| `duplicate_key` | `VARCHAR(64) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Application derives a normalized identity hash; null is retained only for legacy rows. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Normalized applicant identity hash used to prevent duplicate inquiries across workflow statuses. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 

@@ -441,11 +441,11 @@ def test_teacher_student_routes_only_expose_assigned_class_records(client, db_se
     updated = client.put(
         f"/api/v1/teachers/me/students/{assigned_student.id}",
         headers=teacher_headers,
-        json={"first_name": "Updated", "phone": "555-0123"},
+        json={"first_name": "Updated", "phone": "5550000123"},
     )
     assert updated.status_code == 200
     assert updated.json()["data"]["first_name"] == "Updated"
-    assert updated.json()["data"]["phone"] == "555-0123"
+    assert updated.json()["data"]["phone"] == "5550000123"
     assert client.put(
         f"/api/v1/teachers/me/students/{unassigned_student.id}",
         headers=teacher_headers,

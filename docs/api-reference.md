@@ -79,9 +79,9 @@ Required: Yes
   "last_name": "Sharma",
   "gender": "male",
   "father_name": "Rohit Sharma",
-  "dob": "2018-04-12",
+  "date_of_birth": "2018-04-12",
   "student_mobile": null,
-  "parent_mobile": "+919876543210",
+  "parent_mobile": "9876543210",
   "email": "parent@example.com",
   "address": "12 School Road, Pune",
   "last_school": "Green Valley School",
@@ -138,7 +138,7 @@ Requires the parent email and mobile number submitted with the inquiry.
 |---|---|---:|---|---|
 | `inquiry_code` | path | Yes | string; Example: `INQ202600007` | Inquiry tracking code returned when the inquiry was submitted. |
 | `X-Parent-Email` | header | Yes | string (email) | Email address supplied with the original inquiry. |
-| `X-Parent-Mobile` | header | Yes | string | Parent/guardian mobile number supplied with the original inquiry. |
+| `X-Parent-Mobile` | header | Yes | string | Exactly 10 digits; parent/guardian mobile supplied with the original inquiry. |
 
 **Request body:** Not used by this endpoint.
 
@@ -235,7 +235,7 @@ Required: Yes
 {
   "inquiry_code": "INQ202600007",
   "email": "parent@example.com",
-  "parent_mobile": "+919876543210",
+  "parent_mobile": "9876543210",
   "first_name": "Aarav",
   "middle_name": null,
   "last_name": "Sharma",
@@ -433,7 +433,7 @@ Download the admission letter after enrollment
 |---|---|---:|---|---|
 | `inquiry_code` | path | Yes | string | — |
 | `X-Parent-Email` | header | Yes | string (email) | — |
-| `X-Parent-Mobile` | header | Yes | string | — |
+| `X-Parent-Mobile` | header | Yes | string | Exactly 10 digits. |
 
 **Request body:** Not used by this endpoint.
 
@@ -8383,7 +8383,7 @@ Frequency used to bill a recurring fee component.
 |---|---|---:|---|---|
 | `inquiry_code` | string | Yes | Min length: `5`; Max length: `20` | Inquiry tracking code returned when the inquiry was submitted.; Example: `INQ202600007` |
 | `email` | string (email) | Yes | — | Email address supplied with the original inquiry. |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | Parent/guardian mobile number supplied with the original inquiry. |
+| `parent_mobile` | string | Yes | Exactly 10 digits | Parent/guardian mobile number supplied with the original inquiry. |
 | `class_id` | integer | Yes | — | Catalog ID of the class requested for admission.; Example: `1` |
 | `academic_year` | string | Yes | Min length: `4`; Max length: `20` | Academic year for admission.; Example: `2026-2027` |
 | `student_aadhaar` | string | No | Default: `` | 12-digit student Aadhaar number. |
@@ -8406,7 +8406,7 @@ Frequency used to bill a recurring fee component.
 |---|---|---:|---|---|
 | `inquiry_code` | string | Yes | Min length: `5`; Max length: `20` | — |
 | `email` | string (email) | Yes | — | — |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | — |
+| `parent_mobile` | string | Yes | Exactly 10 digits | — |
 | `document_type` | string | Yes | — | — |
 | `file` | string | Yes | — | — |
 
@@ -8769,15 +8769,17 @@ Record pass, fail, or absent for a scheduled interview.
 
 Request body for POST /api/v1/public/student/inquiry.
 
+`date_of_birth` is canonical; the legacy request property `dob` remains accepted.
+
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | Applicant student's given name. |
-| `middle_name` | anyOf: string, null | No | — | Optional middle name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | Applicant student's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Applicant student's given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | Optional middle name. |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Applicant student's family name. |
 | `gender` | [`Gender`](#gender) | Yes | — | Student gender: male, female, or other. |
-| `father_name` | string | Yes | Min length: `1`; Max length: `200` | Father's or legal guardian's full name. |
-| `dob` | string (date) | Yes | — | Student date of birth (YYYY-MM-DD); cannot be in the future.; Example: `2018-04-12` |
-| `student_mobile` | anyOf: string, null | No | — | Optional student contact number; if provided, it must contain exactly 10 digits. |
+| `father_name` | string | Yes | Min length: `1`; Max length: `200`; letters and spaces only | Father's or legal guardian's full name. |
+| `date_of_birth` | string (date) | Yes | — | Student date of birth (YYYY-MM-DD); cannot be in the future.; Example: `2018-04-12` |
+| `student_mobile` | anyOf: string, null | No | Exactly 10 digits, when provided | Optional student contact number. |
 | `parent_mobile` | string | Yes | Min length: `10`; Max length: `10` | 10-digit parent or guardian mobile; also used to verify status lookups. |
 | `email` | string (email) | Yes | — | Parent or guardian email; also used to verify status lookups. |
 | `address` | string | Yes | Min length: `5` | Applicant's residential address. |
@@ -8793,18 +8795,20 @@ Request body for PUT /api/v1/public/student/inquiry/update.
 
 Parent must prove ownership via inquiry_code + email + parent_mobile.
 
+The legacy request property `dob` is accepted as an alias; `date_of_birth` is the canonical field.
+
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
 | `inquiry_code` | string | Yes | Min length: `5`; Max length: `20` | Inquiry tracking code returned at submission.; Example: `INQ202600007` |
 | `email` | string (email) | Yes | — | Email submitted with this inquiry, used to verify ownership. |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | Parent/guardian mobile submitted with this inquiry, used to verify ownership. |
-| `first_name` | anyOf: string, null | No | — | Updated student given name. |
-| `middle_name` | anyOf: string, null | No | — | Updated student middle name. |
-| `last_name` | anyOf: string, null | No | — | Updated student family name. |
+| `parent_mobile` | string | Yes | Exactly 10 digits | Parent/guardian mobile submitted with this inquiry. |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated student given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated student middle name. |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated student family name. |
 | `gender` | anyOf: [`Gender`](#gender), null | No | — | Updated gender: male, female, or other. |
-| `father_name` | anyOf: string, null | No | — | Updated father or legal guardian name. |
-| `dob` | anyOf: string (date), null | No | — | Updated date of birth (YYYY-MM-DD).; Example: `2018-04-12` |
-| `student_mobile` | anyOf: string, null | No | — | Updated student contact number. |
+| `father_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated father or legal guardian name. |
+| `date_of_birth` | anyOf: string (date), null | No | Cannot be in the future; `dob` is also accepted | Updated date of birth (YYYY-MM-DD).; Example: `2018-04-12` |
+| `student_mobile` | anyOf: string, null | No | Exactly 10 digits, when provided | Updated student contact number. |
 | `address` | anyOf: string, null | No | — | Updated residential address. |
 | `last_school` | anyOf: string, null | No | — | Updated last school name. |
 | `current_class` | anyOf: string, null | No | — | Updated current class or grade. |
@@ -8861,12 +8865,12 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
 | `admission_no` | anyOf: string, null | No | — | Optional school-issued admission number.; Example: `ADM2026001` |
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | Student's given name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | Student's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Student's given name. |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Student's family name. |
 | `date_of_birth` | string (date) | Yes | — | Student date of birth in YYYY-MM-DD format.; Example: `2018-04-12` |
 | `gender` | string | Yes | Min length: `1`; Max length: `20` | Gender value recorded for the student (male, female, or other). |
 | `email` | anyOf: string (email), null | No | — | Optional student or guardian email address. |
-| `phone` | anyOf: string, null | No | — | Optional student or guardian phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Optional student or guardian phone number. |
 | `current_class_id` | anyOf: integer, null | No | — | Optional ID of the student's current class.; Example: `1` |
 | `stream` | anyOf: string, null | No | — | Academic stream for grade 11 or 12: science, commerce, or humanities. |
 
@@ -8900,12 +8904,12 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | anyOf: string, null | No | — | Updated given name. |
-| `last_name` | anyOf: string, null | No | — | Updated family name. |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated given name. |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated family name. |
 | `date_of_birth` | anyOf: string (date), null | No | — | Updated date of birth (YYYY-MM-DD).; Example: `2018-04-12` |
 | `gender` | anyOf: string, null | No | — | Updated gender value (male, female, or other). |
 | `email` | anyOf: string (email), null | No | — | Updated student or guardian email. |
-| `phone` | anyOf: string, null | No | — | Updated contact phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Updated contact phone number. |
 | `current_class_id` | anyOf: integer, null | No | — | Updated current class ID.; Example: `1` |
 | `stream` | anyOf: string, null | No | — | Academic stream for grade 11 or 12: science, commerce, or humanities. |
 
@@ -8951,10 +8955,10 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | anyOf: string, null | No | — | — |
-| `last_name` | anyOf: string, null | No | — | — |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
 | `email` | anyOf: string (email), null | No | — | — |
-| `phone` | anyOf: string, null | No | — | — |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
 
 ### `TeacherClassSubjectAssignRequest`
 
@@ -8967,17 +8971,17 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | Teacher's given name. |
-| `middle_name` | anyOf: string, null | No | — | — |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | Teacher's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Teacher's given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Teacher's family name. |
 | `email` | string (email) | Yes | — | Teacher's work email address. |
-| `phone` | string | Yes | Min length: `5`; Max length: `30` | Teacher's contact phone number. |
+| `phone` | string | Yes | Exactly 10 digits | Teacher's contact phone number. |
 | `joining_date` | string (date) | Yes | — | Employment start date (YYYY-MM-DD).; Example: `2026-04-01` |
 | `user_id` | anyOf: integer, null | No | — | Optional existing platform user ID to link. |
 | `initial_password` | anyOf: string, null | No | — | Optional initial password; creates and links a TEACHER login account. |
 | `date_of_birth` | anyOf: string (date), null | No | — | — |
 | `gender` | anyOf: string, null | No | — | — |
-| `alternate_phone` | anyOf: string, null | No | — | — |
+| `alternate_phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
 | `designation` | anyOf: string, null | No | — | — |
 | `department` | anyOf: string, null | No | — | — |
 | `qualification` | anyOf: string, null | No | — | — |
@@ -8994,8 +8998,8 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
 | `email` | anyOf: string (email), null | No | — | Updated sign-in and work email. |
-| `phone` | anyOf: string, null | No | — | — |
-| `alternate_phone` | anyOf: string, null | No | — | — |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
+| `alternate_phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
 | `current_address` | anyOf: string, null | No | — | — |
 | `permanent_address` | anyOf: string, null | No | — | — |
 | `city` | anyOf: string, null | No | — | — |
@@ -9010,14 +9014,14 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | anyOf: string, null | No | — | Updated given name. |
-| `middle_name` | anyOf: string, null | No | — | — |
-| `last_name` | anyOf: string, null | No | — | Updated family name. |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated family name. |
 | `email` | anyOf: string (email), null | No | — | Updated work email address. |
-| `phone` | anyOf: string, null | No | — | Updated contact phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Updated contact phone number. |
 | `joining_date` | anyOf: string (date), null | No | — | Updated employment start date. |
 | `status` | anyOf: [`TeacherStatus`](#teacherstatus), null | No | — | Employment status: active, inactive, or resigned. |
-| `alternate_phone` | anyOf: string, null | No | — | — |
+| `alternate_phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
 | `date_of_birth` | anyOf: string (date), null | No | — | — |
 | `gender` | anyOf: string, null | No | — | — |
 | `designation` | anyOf: string, null | No | — | — |
@@ -9075,10 +9079,10 @@ A limited, applicant-safe dashboard preview of a scheduled interview.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | User's given name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | User's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | User's given name. |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | User's family name. |
 | `email` | string | Yes | — | Unique email address used to sign in. |
-| `phone` | anyOf: string, null | No | — | Optional contact phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Optional contact phone number. |
 | `password` | string | Yes | Min length: `8` | Initial password; use at least 8 characters and follow password policy. |
 | `role_codes` | array of string | Yes | Min items: `1` | One or more active role codes to assign. Examples: SUPER_ADMIN, ADMIN, PRINCIPAL, TEACHER, ACCOUNTANT, ADMISSION_OFFICER, STUDENT, PARENT. Use role codes, not numeric role IDs.; Example: `['TEACHER']` |
 

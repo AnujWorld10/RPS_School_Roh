@@ -2,14 +2,14 @@
 Pydantic schemas for student inquiry public and admin APIs.
 """
 
-import re
 from datetime import date, datetime, time
 from decimal import Decimal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator
 
 from app.models.enums import Gender, InquiryStatus
 from app.schemas.common import ORMModel
+from app.schemas.validators import normalize_person_name, validate_ten_digit_phone
 
 
 class PublicInquiryCreateRequest(BaseModel):
@@ -37,14 +37,16 @@ class PublicInquiryCreateRequest(BaseModel):
         max_length=200,
         description="Father's or legal guardian's full name.",
     )
-    dob: date = Field(
+    date_of_birth: date = Field(
         ...,
+        validation_alias=AliasChoices("date_of_birth", "dob"),
         description="Student date of birth (YYYY-MM-DD); cannot be in the future.",
         examples=["2018-04-12"],
     )
     student_mobile: str | None = Field(
         default=None,
-        max_length=30,
+        min_length=10,
+        max_length=10,
         description=(
             "Optional student contact number; if provided, it must contain exactly 10 digits."
         ),
@@ -118,20 +120,24 @@ class PublicInquiryCreateRequest(BaseModel):
     @field_validator("parent_mobile")
     @classmethod
     def validate_parent_mobile(cls, value: str) -> str:
-        if not re.fullmatch(r"[0-9]{10}", value):
+        validated = validate_ten_digit_phone(value)
+        if validated is None:
             raise ValueError("Parent mobile number must contain exactly 10 digits.")
-        return value
+        return validated
 
     @field_validator("student_mobile")
     @classmethod
     def validate_student_mobile(cls, value: str | None) -> str | None:
-        if value and not re.fullmatch(r"[0-9]{10}", value):
-            raise ValueError("Student mobile number must contain exactly 10 digits.")
-        return value
+        return validate_ten_digit_phone(value)
 
-    @field_validator("dob")
+    @field_validator("first_name", "middle_name", "last_name", "father_name", mode="before")
     @classmethod
-    def dob_must_not_be_in_future(cls, value: date) -> date:
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def date_of_birth_must_not_be_in_future(cls, value: date) -> date:
         if value > date.today():
             raise ValueError("Date of birth cannot be in the future")
         return value
@@ -157,9 +163,9 @@ class PublicInquiryUpdateRequest(BaseModel):
     )
     parent_mobile: str = Field(
         ...,
-        min_length=5,
-        max_length=30,
-        description="Parent/guardian mobile submitted with this inquiry, used to verify ownership.",
+        min_length=10,
+        max_length=10,
+        description="10-digit parent/guardian mobile submitted with this inquiry.",
     )
     first_name: str | None = Field(
         default=None,
@@ -184,13 +190,17 @@ class PublicInquiryUpdateRequest(BaseModel):
         max_length=200,
         description="Updated father or legal guardian name.",
     )
-    dob: date | None = Field(
-        default=None, description="Updated date of birth (YYYY-MM-DD).", examples=["2018-04-12"]
+    date_of_birth: date | None = Field(
+        default=None,
+        validation_alias=AliasChoices("date_of_birth", "dob"),
+        description="Updated date of birth (YYYY-MM-DD).",
+        examples=["2018-04-12"],
     )
     student_mobile: str | None = Field(
         default=None,
-        max_length=30,
-        description="Updated student contact number.",
+        min_length=10,
+        max_length=10,
+        description="Updated student contact number; exactly 10 digits.",
     )
     address: str | None = Field(default=None, description="Updated residential address.")
     last_school: str | None = Field(
@@ -220,6 +230,31 @@ class PublicInquiryUpdateRequest(BaseModel):
     @classmethod
     def strip_required(cls, value: str) -> str:
         return value.strip().upper() if isinstance(value, str) else value
+
+    @field_validator("first_name", "middle_name", "last_name", "father_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("parent_mobile")
+    @classmethod
+    def validate_parent_mobile(cls, value: str) -> str:
+        validated = validate_ten_digit_phone(value)
+        if validated is None:
+            raise ValueError("Parent mobile number must contain exactly 10 digits.")
+        return validated
+
+    @field_validator("student_mobile")
+    @classmethod
+    def validate_student_mobile(cls, value: str | None) -> str | None:
+        return validate_ten_digit_phone(value)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def date_of_birth_must_not_be_in_future(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("Date of birth cannot be in the future")
+        return value
 
 
 class InquiryStatusHistoryResponse(ORMModel):

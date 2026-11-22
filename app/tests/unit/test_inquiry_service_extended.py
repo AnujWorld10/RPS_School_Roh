@@ -34,7 +34,7 @@ def create_sample_inquiry(repo_session):
         father_name="Parent",
         date_of_birth=date(2016, 1, 1),
         gender="male",
-        parent_mobile="03001234567",
+        parent_mobile="0301234567",
         email="parent@example.com",
         address="123 Test Street",
         last_school="Test School",
@@ -87,7 +87,7 @@ def test_get_public_status_with_invalid_code_raises_not_found(db_session):
     service = InquiryService(db_session)
 
     with pytest.raises(AuthenticationException):
-        service.get_public_status("INVALID_CODE", "nobody@example.com", "03001234567")
+        service.get_public_status("INVALID_CODE", "nobody@example.com", "0301234567")
 
 
 def test_failed_public_credentials_are_logged_without_credentials(db_session):
@@ -353,7 +353,7 @@ def test_list_inquiries_filter_by_status(db_session):
         father_name="Parent",
         date_of_birth=date(2016, 1, 1),
         gender="male",
-        parent_mobile="03001234567",
+        parent_mobile="0301234567",
         email="test1@test.local",
         address="123 Test Street",
         last_school="Test School",

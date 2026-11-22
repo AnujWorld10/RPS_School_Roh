@@ -73,7 +73,7 @@ export type InquiryCreate = {
   last_name: string
   gender: 'male' | 'female' | 'other'
   father_name: string
-  dob: string
+  date_of_birth: string
   student_mobile?: string | null
   parent_mobile: string
   email: string
@@ -262,7 +262,7 @@ export const admissionsApi = {
       last_name?: string
       gender?: 'male' | 'female' | 'other'
       father_name?: string
-      dob?: string
+      date_of_birth?: string
       student_mobile?: string | null
       address?: string
       last_school?: string

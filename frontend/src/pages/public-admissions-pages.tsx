@@ -22,6 +22,12 @@ import {
   type PublicInquiryStatus,
 } from '@/features/admissions/admissions-api'
 import { toApiError } from '@/lib/api/api-error'
+import {
+  personNamePattern,
+  personNameValidationMessage,
+  tenDigitPhonePattern,
+  tenDigitPhoneValidationMessage,
+} from '@/lib/validation'
 import { formatInterviewDate, formatInterviewTime } from '@/lib/school-date-time'
 
 function PublicPortalLayout() {
@@ -82,14 +88,14 @@ function PublicPortalLayout() {
 }
 
 const inquirySchema = z.object({
-  first_name: z.string().trim().min(1, 'Enter the student first name.').max(100),
-  middle_name: z.string().trim().max(100).optional(),
-  last_name: z.string().trim().min(1, 'Enter the student last name.').max(100),
+  first_name: z.string().trim().min(1, 'Enter the student first name.').max(100).regex(personNamePattern, personNameValidationMessage),
+  middle_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  last_name: z.string().trim().min(1, 'Enter the student last name.').max(100).regex(personNamePattern, personNameValidationMessage),
   gender: z.enum(['male', 'female', 'other']),
-  father_name: z.string().trim().min(1, 'Enter a parent or guardian name.').max(200),
-  dob: z.iso.date().refine((value) => value <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future.'),
-  student_mobile: z.string().trim().refine((value) => !value || /^\d{10}$/.test(value), 'Enter a 10-digit student mobile number.').optional(),
-  parent_mobile: z.string().trim().regex(/^\d{10}$/, 'Enter a 10-digit parent mobile number.'),
+  father_name: z.string().trim().min(1, 'Enter a parent or guardian name.').max(200).regex(personNamePattern, personNameValidationMessage),
+  date_of_birth: z.iso.date().refine((value) => value <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future.'),
+  student_mobile: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage).optional(),
+  parent_mobile: z.string().trim().regex(tenDigitPhonePattern, 'Enter a 10-digit parent mobile number.'),
   email: z.string().trim().email('Enter a valid parent email address.'),
   address: z.string().trim().min(5, 'Enter an address of at least 5 characters.'),
   last_school: z.string().trim().min(1, 'Enter the last school attended.').max(255),
@@ -105,7 +111,7 @@ const initialInquiryValues: InquiryValues = {
   last_name: '',
   gender: 'male',
   father_name: '',
-  dob: '',
+  date_of_birth: '',
   student_mobile: '',
   parent_mobile: '',
   email: '',
@@ -231,8 +237,8 @@ export function PublicInquiryPage() {
             <FormField error={form.formState.errors.father_name?.message} label="Parent or guardian name" required>
               {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...form.register('father_name')} />}
             </FormField>
-            <FormField error={form.formState.errors.dob?.message} label="Date of birth" required>
-              {({ id, describedBy }) => <Input id={id} max={new Date().toISOString().slice(0, 10)} type="date" aria-describedby={describedBy} {...form.register('dob')} />}
+            <FormField error={form.formState.errors.date_of_birth?.message} label="Date of birth" required>
+              {({ id, describedBy }) => <Input id={id} max={new Date().toISOString().slice(0, 10)} type="date" aria-describedby={describedBy} {...form.register('date_of_birth')} />}
             </FormField>
             <FormField error={form.formState.errors.parent_mobile?.message} label="Parent mobile" required description="Used with the inquiry code to verify access to this application.">
               {({ id, describedBy }) => <Input id={id} inputMode="numeric" maxLength={10} type="tel" autoComplete="tel" aria-describedby={describedBy} {...form.register('parent_mobile')} />}
@@ -297,7 +303,7 @@ export function PublicInquiryPage() {
 const credentialsSchema = z.object({
   inquiry_code: z.string().trim().min(5).max(20),
   email: z.string().trim().email('Enter the email used on the inquiry.'),
-  parent_mobile: z.string().trim().min(5).max(30),
+  parent_mobile: z.string().trim().regex(tenDigitPhonePattern, 'Enter a 10-digit parent mobile number.'),
 })
 
 type Credentials = z.infer<typeof credentialsSchema>
@@ -648,13 +654,13 @@ export function PublicInquiryStatusPage() {
 }
 
 const inquiryUpdateSchema = credentialsSchema.extend({
-  first_name: z.string().trim().max(100).optional(),
-  middle_name: z.string().trim().max(100).optional(),
-  last_name: z.string().trim().max(100).optional(),
+  first_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  middle_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  last_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
   gender: z.enum(['', 'male', 'female', 'other']),
-  father_name: z.string().trim().max(200).optional(),
-  dob: z.union([z.literal(''), z.iso.date()]),
-  student_mobile: z.string().trim().max(30).optional(),
+  father_name: z.string().trim().max(200).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  date_of_birth: z.union([z.literal(''), z.iso.date()]),
+  student_mobile: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage).optional(),
   address: z.string().optional(),
   last_school: z.string().trim().max(255).optional(),
   current_class: z.string().trim().max(100).optional(),
@@ -663,7 +669,7 @@ const inquiryUpdateSchema = credentialsSchema.extend({
 }).refine(
   (values) => [
     values.first_name, values.middle_name, values.last_name, values.gender, values.father_name,
-    values.dob, values.student_mobile, values.address, values.last_school, values.current_class,
+    values.date_of_birth, values.student_mobile, values.address, values.last_school, values.current_class,
     values.admission_for_class, values.last_school_percentage,
   ].some((value) => value !== undefined && value !== ''),
   { message: 'Enter at least one inquiry detail to update.', path: ['first_name'] },
@@ -678,7 +684,7 @@ const inquiryUpdateFieldLabels: { key: keyof InquiryUpdateValues; label: string 
   { key: 'last_name', label: 'Student last name' },
   { key: 'gender', label: 'Gender' },
   { key: 'father_name', label: 'Parent or guardian name' },
-  { key: 'dob', label: 'Date of birth' },
+  { key: 'date_of_birth', label: 'Date of birth' },
   { key: 'student_mobile', label: 'Student mobile' },
   { key: 'address', label: 'Residential address' },
   { key: 'last_school', label: 'Last school attended' },
@@ -696,7 +702,7 @@ const blankUpdateValues: InquiryUpdateInput = {
   last_name: '',
   gender: '',
   father_name: '',
-  dob: '',
+  date_of_birth: '',
   student_mobile: '',
   address: '',
   last_school: '',
@@ -720,7 +726,7 @@ export function PublicInquiryUpdatePage() {
       ...(values.last_name ? { last_name: values.last_name } : {}),
       ...(values.gender !== '' ? { gender: values.gender } : {}),
       ...(values.father_name ? { father_name: values.father_name } : {}),
-      ...(values.dob ? { dob: values.dob } : {}),
+      ...(values.date_of_birth ? { date_of_birth: values.date_of_birth } : {}),
       ...(values.student_mobile ? { student_mobile: values.student_mobile } : {}),
       ...(values.address ? { address: values.address } : {}),
       ...(values.last_school ? { last_school: values.last_school } : {}),
@@ -839,8 +845,8 @@ export function PublicInquiryUpdatePage() {
             <FormField error={form.formState.errors.father_name?.message} label="Parent or guardian name">
               {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...form.register('father_name')} />}
             </FormField>
-            <FormField error={form.formState.errors.dob?.message} label="Date of birth">
-              {({ id, describedBy }) => <Input id={id} type="date" aria-describedby={describedBy} {...form.register('dob')} />}
+            <FormField error={form.formState.errors.date_of_birth?.message} label="Date of birth">
+              {({ id, describedBy }) => <Input id={id} type="date" aria-describedby={describedBy} {...form.register('date_of_birth')} />}
             </FormField>
             <FormField error={form.formState.errors.student_mobile?.message} label="Student mobile">
               {({ id, describedBy }) => <Input id={id} type="tel" aria-describedby={describedBy} {...form.register('student_mobile')} />}

@@ -71,13 +71,13 @@ class InquiryService:
             payload.first_name,
             payload.last_name,
             payload.father_name,
-            payload.dob,
+            payload.date_of_birth,
         )
         existing_inquiry = self.repo.find_duplicate_inquiry(
             first_name=payload.first_name,
             last_name=payload.last_name,
             father_name=payload.father_name,
-            date_of_birth=payload.dob,
+            date_of_birth=payload.date_of_birth,
         )
         if existing_inquiry:
             raise ConflictException(
@@ -102,7 +102,7 @@ class InquiryService:
                         last_name=payload.last_name,
                         gender=payload.gender.value,
                         father_name=payload.father_name,
-                        date_of_birth=payload.dob,
+                        date_of_birth=payload.date_of_birth,
                         student_mobile=payload.student_mobile,
                         parent_mobile=payload.parent_mobile,
                         email=str(payload.email),
@@ -134,7 +134,7 @@ class InquiryService:
                 first_name=payload.first_name,
                 last_name=payload.last_name,
                 father_name=payload.father_name,
-                date_of_birth=payload.dob,
+                date_of_birth=payload.date_of_birth,
             )
             if existing_inquiry:
                 raise ConflictException(
@@ -191,7 +191,7 @@ class InquiryService:
                 ("middle_name", "middle_name"),
                 ("last_name", "last_name"),
                 ("father_name", "father_name"),
-                ("dob", "date_of_birth"),
+                ("date_of_birth", "date_of_birth"),
                 ("student_mobile", "student_mobile"),
                 ("address", "address"),
                 ("last_school", "last_school"),
@@ -320,9 +320,6 @@ class InquiryService:
             inquiry.status = new_status
             if new_status == InquiryStatus.REJECTED.value:
                 inquiry.rejection_reason = rejection_reason
-                inquiry.duplicate_key = None
-            elif new_status == InquiryStatus.INTERVIEW_FAIL.value:
-                inquiry.duplicate_key = None
             inquiry = self.repo.update(inquiry)
             self._record_status(
                 inquiry=inquiry,

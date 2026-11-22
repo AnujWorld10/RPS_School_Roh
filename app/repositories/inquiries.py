@@ -4,7 +4,7 @@ Data access layer for ``student_inquiries`` and ``inquiry_status_history``.
 
 from datetime import date
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PaginatedResult, PaginationParams
@@ -95,10 +95,8 @@ class StudentInquiryRepository(BaseRepository[StudentInquiry]):
         Validates using case-insensitive comparison of:
         - first_name, last_name, father_name, and date_of_birth
 
-        Excludes rejected and failed interview inquiries (allows reapplication).
-        Excluded statuses: REJECTED, INTERVIEW_FAIL
-
-        Returns the existing inquiry if found, None otherwise.
+        Matches all inquiry statuses. Legacy terminal inquiries may have a null
+        duplicate key, so their identity is checked from the stored fields.
         """
         identity_key = inquiry_identity_key(
             first_name,
@@ -108,23 +106,25 @@ class StudentInquiryRepository(BaseRepository[StudentInquiry]):
         )
         stmt = select(StudentInquiry).where(
             StudentInquiry.duplicate_key == identity_key,
-            ~StudentInquiry.status.in_(["REJECTED", "INTERVIEW_FAIL"]),
         )
         inquiry = self.session.scalar(stmt)
         if inquiry:
             return inquiry
 
         legacy_stmt = select(StudentInquiry).where(
-            and_(
-                StudentInquiry.first_name.ilike(first_name.strip()),
-                StudentInquiry.last_name.ilike(last_name.strip()),
-                StudentInquiry.father_name.ilike(father_name.strip()),
-                StudentInquiry.date_of_birth == date_of_birth,
-                # Exclude rejected and failed interviews to allow reapplication
-                ~StudentInquiry.status.in_(["REJECTED", "INTERVIEW_FAIL"]),
-            )
+            StudentInquiry.duplicate_key.is_(None),
+            StudentInquiry.date_of_birth == date_of_birth,
         )
-        return self.session.scalar(legacy_stmt)
+        for candidate in self.session.scalars(legacy_stmt):
+            candidate_key = inquiry_identity_key(
+                candidate.first_name,
+                candidate.last_name,
+                candidate.father_name,
+                candidate.date_of_birth,
+            )
+            if candidate_key == identity_key:
+                return candidate
+        return None
 
     def list_filtered(
         self,
