@@ -384,6 +384,7 @@ SCHOOL_MANAGEMENT/
 │   │   ├── logging/              # Centralized structured logging (daily files + retention)
 │   │   │   ├── setup.py          # setup_logging()
 │   │   │   ├── formatters.py     # JSON formatter with source + request context
+│   │   │   ├── service_events.py # Safe post-commit service and authentication events
 │   │   │   ├── handlers.py       # daily named file handler + cleanup utilities
 │   │   │   └── context.py        # request/endpoint extraction helpers
 │   │   ├── middleware.py         # Request ID + request lifecycle logging
@@ -1074,7 +1075,7 @@ sequenceDiagram
 
 | Component | Location | Purpose |
 |----------|----------|---------|
-| Request ID + request logging middleware | `app/core/middleware.py` | Adds `X-Request-ID`, logs request received/completed/failed + duration |
+| Request ID + request logging middleware | `app/core/middleware.py` | Preserves UUID-form `X-Request-ID` values or generates a UUID; logs request received/completed + duration |
 | CORS middleware | `app/main.py` | Allowed origins configured by `CORS_ORIGINS` |
 
 ### 10.3 Global Exception Handling
@@ -1148,7 +1149,11 @@ The JSON formatter includes:
 - **endpoint name**, method, path template, request_id
 - file, line, function
 - duration_ms, status_code (for request completion logs)
-- full exception and traceback for `.exception()` calls
+- exception type and stack frames for exception logs; exception messages are omitted to avoid recording submitted data
+- action, entity type/id, actor ID, and request context for committed service operations; audit old/new values are not copied into technical logs
+
+Unmatched routes use a fixed path marker rather than the raw URL path. Failed public inquiry credential checks are logged with the action and request context only; inquiry codes and contact details are not included.
+Expected 4xx validation/business responses are not separately warning-logged; completed requests remain at `INFO`, while 5xx responses and unexpected exceptions are logged at `ERROR`.
 
 ### 11.4 Request/Response Logging
 
@@ -1156,7 +1161,9 @@ Request lifecycle events are produced by `RequestIDMiddleware`:
 
 - `request.received`
 - `request.completed`
-- `request.failed`
+
+Unexpected exceptions and database integrity failures are logged once by the global exception handlers with stack frames. Audit writes remain in the corresponding service transaction and are kept separate from technical logs and inquiry status history.
+Service-operation events are queued alongside audited state changes and emitted only after the owning transaction commits; rolled-back changes do not produce success events. Authentication failures record only the action and request context, never submitted identifiers, passwords, or tokens. Read-only calls and expected validation/conflict responses do not generate additional service warnings.
 
 ### 11.5 Audit Logging (Database)
 

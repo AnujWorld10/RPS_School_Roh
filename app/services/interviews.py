@@ -93,10 +93,13 @@ class InterviewService:
                 entity_type="interview_schedule",
                 entity_id=interview.id,
                 actor_user_id=actor_id,
-                new_values={"inquiry_id": inquiry_id},
+                new_values={
+                    "inquiry_id": inquiry_id,
+                    "result": interview.result,
+                },
                 request=request,
             )
-            return interview
+        return interview
 
     def record_result(
         self,
@@ -118,6 +121,7 @@ class InterviewService:
         inquiry_id = interview.inquiry_id
 
         with transaction(self.session):
+            old_result = interview.result
             interview.result = result
             interview.remarks = payload.remarks or interview.remarks
             interview = self.repo.update(interview)
@@ -146,10 +150,11 @@ class InterviewService:
                 entity_type="interview_schedule",
                 entity_id=interview.id,
                 actor_user_id=actor_id,
+                old_values={"result": old_result},
                 new_values={"result": result},
                 request=request,
             )
-            return interview
+        return interview
 
     def list_for_inquiry(self, inquiry_id: int) -> list[InterviewSchedule]:
         """Return all interviews for an inquiry."""

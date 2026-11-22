@@ -1,15 +1,21 @@
 """Unit tests for service layer: audit logging, state transitions, error handling."""
 
+import json
+import logging
 from datetime import date
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import select
+from starlette.requests import Request
 
 from app.core.exceptions import (
     AuthenticationException,
     BusinessRuleException,
     NotFoundException,
 )
+from app.core.logging.formatters import JSONFormatter
+from app.models.audit_log import AuditLog
 from app.models.enums import InquiryStatus
 from app.models.student_inquiry import StudentInquiry
 from app.repositories.inquiries import StudentInquiryRepository
@@ -82,6 +88,56 @@ def test_get_public_status_with_invalid_code_raises_not_found(db_session):
 
     with pytest.raises(AuthenticationException):
         service.get_public_status("INVALID_CODE", "nobody@example.com", "03001234567")
+
+
+def test_failed_public_credentials_are_logged_without_credentials(db_session):
+    service = InquiryService(db_session)
+    request = Request(
+        {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": "/api/v1/public/student/inquiry/status/INQPRIVATE",
+            "raw_path": b"/api/v1/public/student/inquiry/status/INQPRIVATE",
+            "query_string": b"",
+            "headers": [],
+            "server": ("testserver", 80),
+            "client": None,
+            "root_path": "",
+        }
+    )
+    request.state.request_id = "public-auth-test"
+
+    with patch("app.services.inquiries.logger.warning") as warning:
+        with pytest.raises(AuthenticationException):
+            service.verify_public_credentials(
+                inquiry_code="INQPRIVATE",
+                email="private@example.test",
+                parent_mobile="5550100100",
+                request=request,
+                action="status",
+            )
+
+    extra = warning.call_args.kwargs["extra"]
+    record = logging.LogRecord(
+        name="app.services.inquiries",
+        level=logging.WARNING,
+        pathname=__file__,
+        lineno=1,
+        msg=warning.call_args.args[0],
+        args=(),
+        exc_info=None,
+    )
+    for key, value in extra.items():
+        setattr(record, key, value)
+    serialized = JSONFormatter().format(record)
+    assert json.loads(serialized)["event"] == "auth.public_inquiry.failed"
+    assert json.loads(serialized)["auth_action"] == "status"
+    assert all(
+        secret not in serialized
+        for secret in ("INQPRIVATE", "private@example.test", "5550100100")
+    )
 
 
 def test_update_public_inquiry_with_no_changes_succeeds(db_session):
@@ -225,6 +281,29 @@ def test_audit_log_called_on_status_transition(db_session):
         service.start_review(inquiry.id, actor_id=1, request=request_mock, notes="Testing audit")
         # Should have been called for the transition
         assert mock_log.called
+        assert mock_log.call_args.kwargs["old_values"] == {"status": InquiryStatus.PENDING.value}
+        assert mock_log.call_args.kwargs["new_values"] == {
+            "status": InquiryStatus.UNDER_REVIEW.value
+        }
+
+
+def test_status_transition_audit_is_committed_with_transition(db_session):
+    inquiry = create_sample_inquiry(db_session)
+    service = InquiryService(db_session)
+
+    service.start_review(inquiry.id, actor_id=1, request=None, notes=None)
+
+    audit = db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.entity_type == "student_inquiry",
+            AuditLog.entity_id == inquiry.id,
+            AuditLog.action == "inquiry.status_change",
+        )
+    )
+    assert audit is not None
+    assert audit.actor_user_id == 1
+    assert audit.old_values == {"status": InquiryStatus.PENDING.value}
+    assert audit.new_values == {"status": InquiryStatus.UNDER_REVIEW.value}
 
 
 def test_list_inquiries_with_pagination(db_session):

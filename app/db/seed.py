@@ -173,7 +173,7 @@ def _seed_super_admin(session: Session) -> None:
             user.status = UserStatus.ACTIVE.value
             session.add(user)
             RefreshTokenRepository(session).revoke_all_for_user(user.id)
-            logger.info("updated configured initial super admin credentials: %s", email)
+            logger.info("updated configured initial super admin credentials")
         return
 
     user = User(
@@ -187,7 +187,7 @@ def _seed_super_admin(session: Session) -> None:
     session.add(user)
     session.flush()
     session.add(UserRole(user_id=user.id, role_id=role.id))
-    logger.info("seeded initial super admin user: %s", email)
+    logger.info("seeded initial super admin user")
 
 
 def _seed_business_id_sequences(session: Session) -> None:

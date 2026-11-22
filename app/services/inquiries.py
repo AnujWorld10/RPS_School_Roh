@@ -4,6 +4,8 @@ Business logic for student admission inquiries.
 Handles public submission, parent updates, staff review, and status history.
 """
 
+import logging
+
 from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,6 +16,7 @@ from app.core.exceptions import (
     ConflictException,
     NotFoundException,
 )
+from app.core.logging.context import request_log_extra
 from app.core.pagination import PaginatedResult, PaginationParams
 from app.core.transactions import transaction
 from app.models.enums import (
@@ -35,6 +38,8 @@ from app.schemas.inquiries import (
 )
 from app.services.audit import AuditService
 from app.utils.inquiry_ids import generate_inquiry_identifiers, inquiry_identity_key
+
+logger = logging.getLogger("app.services.inquiries")
 
 
 class InquiryService:
@@ -123,7 +128,7 @@ class InquiryService:
                     new_values={"inquiry_code": inquiry.inquiry_code, "status": inquiry.status},
                     request=request,
                 )
-                return inquiry
+            return inquiry
         except IntegrityError as exc:
             existing_inquiry = self.repo.find_duplicate_inquiry(
                 first_name=payload.first_name,
@@ -142,15 +147,16 @@ class InquiryService:
         inquiry_code: str,
         email: str,
         parent_mobile: str,
+        request: Request | None = None,
     ) -> StudentInquiry:
         """Return inquiry status only after verifying the applicant's contact details."""
-        inquiry = self.repo.verify_parent_credentials(
-            inquiry_code.strip().upper(),
-            email,
-            parent_mobile.strip(),
+        inquiry = self.verify_public_credentials(
+            inquiry_code=inquiry_code.strip().upper(),
+            email=email,
+            parent_mobile=parent_mobile.strip(),
+            request=request,
+            action="status",
         )
-        if not inquiry:
-            raise AuthenticationException("Invalid inquiry credentials")
         return inquiry
 
     def update_public_inquiry(
@@ -161,15 +167,13 @@ class InquiryService:
         """
         Update inquiry details after verifying inquiry_code, email, and parent_mobile.
         """
-        inquiry = self.repo.verify_parent_credentials(
-            payload.inquiry_code,
-            str(payload.email),
-            payload.parent_mobile,
+        inquiry = self.verify_public_credentials(
+            inquiry_code=payload.inquiry_code,
+            email=str(payload.email),
+            parent_mobile=payload.parent_mobile,
+            request=request,
+            action="update",
         )
-        if not inquiry:
-            raise AuthenticationException(
-                "Invalid inquiry credentials. Check inquiry ID, email, and parent mobile.",
-            )
         if inquiry.status in INQUIRY_LOCKED_STATUSES:
             raise BusinessRuleException(
                 f"Inquiry cannot be modified while status is {inquiry.status}",
@@ -254,11 +258,15 @@ class InquiryService:
         """Staff-only updates (class mapping, internal notes)."""
         inquiry = self.get_inquiry(inquiry_id)
         with transaction(self.session):
+            old_values = None
+            new_values = None
             if payload.admission_for_class_id is not None:
+                old_values = {"admission_for_class_id": inquiry.admission_for_class_id}
                 school_class = self.classes.get_active(payload.admission_for_class_id)
                 if not school_class:
                     raise NotFoundException("Class not found")
                 inquiry.admission_for_class_id = payload.admission_for_class_id
+                new_values = {"admission_for_class_id": inquiry.admission_for_class_id}
             if payload.internal_notes is not None:
                 inquiry.internal_notes = payload.internal_notes
             inquiry = self.repo.update(inquiry)
@@ -267,6 +275,8 @@ class InquiryService:
                 entity_type="student_inquiry",
                 entity_id=inquiry.id,
                 actor_user_id=actor_id,
+                old_values=old_values,
+                new_values=new_values,
                 request=request,
             )
             return inquiry
@@ -405,3 +415,25 @@ class InquiryService:
             changed_by=changed_by,
             change_reason=change_reason,
         )
+
+    def verify_public_credentials(
+        self,
+        *,
+        inquiry_code: str,
+        email: str,
+        parent_mobile: str,
+        request: Request | None,
+        action: str,
+    ) -> StudentInquiry:
+        inquiry = self.repo.verify_parent_credentials(inquiry_code, email, parent_mobile)
+        if inquiry:
+            return inquiry
+
+        extra: dict[str, object] = {
+            "event": "auth.public_inquiry.failed",
+            "auth_action": action,
+        }
+        if request is not None:
+            extra.update(request_log_extra(request))
+        logger.warning("public inquiry authentication failed", extra=extra)
+        raise AuthenticationException("Invalid inquiry credentials")

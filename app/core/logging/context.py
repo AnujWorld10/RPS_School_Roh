@@ -14,14 +14,14 @@ def resolve_endpoint(request: Request) -> str | None:
 
 
 def resolve_path_template(request: Request) -> str:
-    """Return the route path template (e.g. ``/api/v1/inquiries/{id}``)."""
+    """Return a route template, never a raw unmatched path containing user input."""
     route = request.scope.get("route")
     if route is not None and getattr(route, "path", None):
         return route.path
-    return request.url.path
+    return "/<unmatched>"
 
 
-def request_log_extra(request: Request, **fields) -> dict:
+def request_log_extra(request: Request, **fields: object) -> dict[str, object]:
     """Build a standard ``extra`` dict for request-scoped log records."""
     extra = {
         "request_id": getattr(request.state, "request_id", None),

@@ -285,6 +285,7 @@ class InquiryAdmissionService:
             raise BusinessRuleException("Rejection reason is required when rejecting a document")
 
         with transaction(self.session):
+            old_status = doc.verification_status
             if verified:
                 doc.verification_status = DocumentVerificationStatus.VERIFIED.value
                 doc.verified_by = actor_id
@@ -297,6 +298,19 @@ class InquiryAdmissionService:
                 doc.verified_at = datetime.now(UTC)
             doc = self.documents.update(doc)
             self._sync_admission_document_status(doc.admission_id, actor_id, request)
+            self.audit.log(
+                action=(
+                    "admission.document.verify"
+                    if verified
+                    else "admission.document.reject"
+                ),
+                entity_type="admission_document",
+                entity_id=doc.id,
+                actor_user_id=actor_id,
+                old_values={"verification_status": old_status},
+                new_values={"verification_status": doc.verification_status},
+                request=request,
+            )
             return doc
 
     def _sync_admission_document_status(
@@ -392,6 +406,7 @@ class InquiryAdmissionService:
     ) -> InquiryAdmission:
         admission = self.get_admission(admission_id)
         with transaction(self.session):
+            old_status = admission.status
             admission.status = AdmissionStatus.REJECTED.value
             admission.rejection_reason = rejection_reason
             admission = self.repo.update(admission)
@@ -402,5 +417,14 @@ class InquiryAdmissionService:
                 request,
                 rejection_reason=rejection_reason,
                 manage_transaction=False,
+            )
+            self.audit.log(
+                action="admission.reject",
+                entity_type="inquiry_admission",
+                entity_id=admission.id,
+                actor_user_id=actor_id,
+                old_values={"status": old_status},
+                new_values={"status": admission.status},
+                request=request,
             )
             return admission

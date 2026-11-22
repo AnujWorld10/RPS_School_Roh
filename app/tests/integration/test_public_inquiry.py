@@ -1,5 +1,10 @@
 """Integration tests for public student inquiry APIs."""
 
+import logging
+import uuid
+
+from app.core.logging.formatters import JSONFormatter
+
 INQUIRY_PAYLOAD = {
     "first_name": "Aarav",
     "middle_name": "Kumar",
@@ -18,6 +23,18 @@ INQUIRY_PAYLOAD = {
 }
 
 
+def test_invalid_request_id_is_replaced_with_generated_uuid(client):
+    response = client.get(
+        "/live",
+        headers={"X-Request-ID": "private@example.com"},
+    )
+
+    assert response.status_code == 200
+    response_request_id = response.headers["X-Request-ID"]
+    assert str(uuid.UUID(response_request_id)) == response_request_id
+    assert response_request_id != "private@example.com"
+
+
 def test_public_create_inquiry(client):
     """POST /public/student/inquiry returns inquiry_code and PENDING status."""
     response = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
@@ -27,6 +44,24 @@ def test_public_create_inquiry(client):
     data = body["data"]
     assert data["inquiry_code"].startswith("INQ")
     assert data["status"] == "PENDING"
+
+
+def test_committed_service_event_is_correlated_and_redacted(client, caplog):
+    with caplog.at_level(logging.INFO, logger="app.service"):
+        response = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+
+    assert response.status_code == 201
+    event = next(
+        record
+        for record in caplog.records
+        if getattr(record, "event", None) == "service.operation.committed"
+        and getattr(record, "action", None) == "inquiry.create.public"
+    )
+    assert event.request_id == response.headers["X-Request-ID"]
+    formatted = JSONFormatter().format(event)
+    assert INQUIRY_PAYLOAD["email"] not in formatted
+    assert INQUIRY_PAYLOAD["parent_mobile"] not in formatted
+    assert INQUIRY_PAYLOAD["first_name"] not in formatted
 
 
 def test_public_admission_classes_include_only_active_parent_facing_options(client, db_session):

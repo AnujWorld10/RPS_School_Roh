@@ -18,15 +18,13 @@ def register_exception_handlers(app: FastAPI) -> None:
         extra = request_log_extra(request, error_code=exc.code)
         if exc.status_code >= 500:
             logger.error(
-                "application error: %s",
-                exc.message,
-                extra={**extra, "event": "exception.app"},
-            )
-        else:
-            logger.warning(
-                "application error: %s",
-                exc.message,
-                extra={**extra, "event": "exception.app"},
+                "application error",
+                exc_info=(type(exc), exc, exc.__traceback__),
+                extra={
+                    **extra,
+                    "event": "exception.app",
+                    "exception_type": type(exc).__name__,
+                },
             )
         return JSONResponse(
             status_code=exc.status_code,
@@ -38,11 +36,6 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request,
         exc: RequestValidationError,
     ) -> JSONResponse:
-        extra = request_log_extra(request, event="exception.validation")
-        logger.warning(
-            "validation failed",
-            extra={**extra, "error_count": len(exc.errors())},
-        )
         errors = [
             {
                 "code": "VALIDATION_ERROR",

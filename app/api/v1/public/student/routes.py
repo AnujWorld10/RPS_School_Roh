@@ -16,12 +16,11 @@ from pydantic import EmailStr, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import AuthenticationException, BusinessRuleException
+from app.core.exceptions import BusinessRuleException
 from app.core.responses import success_response
 from app.db.session import get_db
 from app.models.class_model import Class
 from app.models.enums import ClassStatus
-from app.repositories.inquiries import StudentInquiryRepository
 from app.schemas.admissions import (
     PublicAdmissionDocumentUploadResponse,
     PublicInquiryAdmissionCreateRequest,
@@ -122,6 +121,7 @@ def get_inquiry_status(
         inquiry_code,
         str(email),
         parent_mobile,
+        request,
     )
     return success_response(
         "Inquiry status fetched successfully",
@@ -225,13 +225,13 @@ def submit_admission(
 
     Parent must verify via inquiry_code, email, and parent_mobile.
     """
-    inquiry = StudentInquiryRepository(db).verify_parent_credentials(
-        inquiry_code.strip().upper(),
-        str(email),
-        parent_mobile.strip(),
+    inquiry = InquiryService(db).verify_public_credentials(
+        inquiry_code=inquiry_code.strip().upper(),
+        email=str(email),
+        parent_mobile=parent_mobile.strip(),
+        request=request,
+        action="admission.create",
     )
-    if not inquiry:
-        raise AuthenticationException("Invalid inquiry credentials")
 
     try:
         payload = PublicInquiryAdmissionCreateRequest.model_validate(
@@ -280,13 +280,13 @@ def upload_public_admission_document(
     document_type: Annotated[str, Form()],
     file: Annotated[UploadFile, File()],
 ):
-    inquiry = StudentInquiryRepository(db).verify_parent_credentials(
-        inquiry_code.strip().upper(),
-        str(email),
-        parent_mobile.strip(),
+    inquiry = InquiryService(db).verify_public_credentials(
+        inquiry_code=inquiry_code.strip().upper(),
+        email=str(email),
+        parent_mobile=parent_mobile.strip(),
+        request=request,
+        action="admission.document_upload",
     )
-    if not inquiry:
-        raise AuthenticationException("Invalid inquiry credentials")
     admission = InquiryAdmissionService(db).get_public_admission(inquiry.id)
     document = InquiryAdmissionService(db).upload_document(
         admission.id, document_type, file, request
@@ -324,13 +324,13 @@ def download_admission_letter(
 )-> Response:
     from app.services.admission_letter import create_admission_letter
 
-    inquiry = StudentInquiryRepository(db).verify_parent_credentials(
-        inquiry_code.strip().upper(),
-        str(email),
-        parent_mobile.strip(),
+    inquiry = InquiryService(db).verify_public_credentials(
+        inquiry_code=inquiry_code.strip().upper(),
+        email=str(email),
+        parent_mobile=parent_mobile.strip(),
+        request=request,
+        action="admission.letter_download",
     )
-    if not inquiry:
-        raise AuthenticationException("Invalid inquiry credentials")
     admission = InquiryAdmissionService(db).get_public_admission(inquiry.id)
     if not admission.student:
         raise BusinessRuleException("The admission letter is available after enrollment.")
