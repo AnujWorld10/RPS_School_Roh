@@ -203,7 +203,9 @@ The frontend API base URL is configured through `VITE_API_BASE_URL` in `frontend
 
 `http://127.0.0.1:8000/api/v1`
 
-Ensure the backend's `CORS_ORIGINS` configuration includes the exact frontend origin. If you use a different frontend URL, update the root `.env` and restart the backend.
+For VS Code port forwarding, forward frontend port `5173` and keep the API running locally on port `8000`. The frontend sends API requests through Vite, so you do not need to change CORS settings.
+
+If the frontend connects directly to an API on a different origin, add the frontend's full URL to `CORS_ORIGINS` in the root `.env` file, then restart the API. In that setup, the earlier CORS guidance is correct.
 
 ---
 
