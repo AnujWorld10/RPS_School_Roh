@@ -11,6 +11,7 @@ from app.core.exceptions import BusinessRuleException, ConflictException, NotFou
 from app.core.pagination import PaginationParams
 from app.core.security import hash_password
 from app.models.admission import AdmissionDocument, InquiryAdmission
+from app.models.audit_log import AuditLog
 from app.models.class_model import Class
 from app.models.enums import (
     AdmissionStatus,
@@ -147,7 +148,7 @@ def test_inquiry_lifecycle_transitions_commit_and_validate(db_session):
         rejection_reason="Not eligible",
     )
     assert rejected.status == InquiryStatus.REJECTED.value
-    assert rejected.duplicate_key is None
+    assert rejected.duplicate_key is not None
 
 
 def test_scheduled_interview_can_transition_to_failed(db_session):
@@ -162,7 +163,7 @@ def test_scheduled_interview_can_transition_to_failed(db_session):
     )
 
     assert failed.status == InquiryStatus.INTERVIEW_FAIL.value
-    assert failed.duplicate_key is None
+    assert failed.duplicate_key is not None
 
 
 @pytest.mark.parametrize(
@@ -198,6 +199,18 @@ def test_record_interview_result_updates_inquiry_atomically(
 
     assert updated.result == result.value
     assert inquiry.status == expected_status.value
+    audit = (
+        db_session.query(AuditLog)
+        .filter_by(
+            action="interview.result",
+            entity_type="interview_schedule",
+            entity_id=interview.id,
+        )
+        .one()
+    )
+    assert audit.actor_user_id == 1
+    assert audit.old_values == {"result": InterviewResult.SCHEDULED.value}
+    assert audit.new_values == {"result": result.value}
 
 
 def test_inquiry_and_admission_lists_eager_load_serialized_collections(db_session):

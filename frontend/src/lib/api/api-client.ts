@@ -22,9 +22,34 @@ type RefreshedTokenResponse = {
   expires_in: number
 }
 
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
-).replace(/\/+$/, '')
+const loopbackHosts = new Set(['localhost', '127.0.0.1', '::1'])
+
+export function resolveApiBaseUrl(
+  configuredBaseUrl: string,
+  pageHostname: string,
+  isDevelopment: boolean,
+) {
+  const normalizedBaseUrl = configuredBaseUrl.replace(/\/+$/, '')
+
+  if (!isDevelopment || loopbackHosts.has(pageHostname)) {
+    return normalizedBaseUrl
+  }
+
+  if (
+    URL.canParse(normalizedBaseUrl)
+    && loopbackHosts.has(new URL(normalizedBaseUrl).hostname)
+  ) {
+    return '/api/v1'
+  }
+
+  return normalizedBaseUrl
+}
+
+const apiBaseUrl = resolveApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1',
+  typeof window === 'undefined' ? 'localhost' : window.location.hostname,
+  import.meta.env.DEV,
+)
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,

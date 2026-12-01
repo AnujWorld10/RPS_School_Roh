@@ -1,7 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClassRecordSelector } from '@/components/school/class-record-selector'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState, ErrorState, LoadingState, SuccessState } from '@/components/ui/async-state'
 import { PageHeader } from '@/components/ui/page-header'
@@ -15,7 +14,10 @@ import {
   type TimetableEntry,
 } from '@/features/school/role-portal-api'
 import { schoolApi } from '@/features/school/school-api'
-import type { Student } from '@/features/school/school-api'
+import type {
+  AcademicMarkInput,
+  Student,
+} from '@/features/school/school-api'
 import { toApiError } from '@/lib/api/api-error'
 
 const queryKeys = {
@@ -25,6 +27,7 @@ const queryKeys = {
   timetable: ['role-portal', 'timetable'],
   assessments: ['role-portal', 'assessments'],
   events: ['role-portal', 'events'],
+  academicExaminations: ['role-portal', 'academic-examinations'],
 }
 
 function usePortalQueries(isTeacher: boolean) {
@@ -32,25 +35,22 @@ function usePortalQueries(isTeacher: boolean) {
   const canRead = (permission: string) => user?.permissions?.includes(permission) ?? false
   const students = useQuery({
     queryKey: queryKeys.students,
-    queryFn: () =>
-      schoolApi.students.list(
-        { page: 1, limit: 100, sort_by: 'first_name', sort_order: 'asc' },
-        {},
-      ),
-    enabled: canRead('students.read'),
+    queryFn: () => isTeacher
+      ? schoolApi.teachers.meStudents({ page: 1, limit: 100, sort_by: 'first_name', sort_order: 'asc' })
+      : schoolApi.students.list(
+          { page: 1, limit: 100, sort_by: 'first_name', sort_order: 'asc' },
+          {},
+        ),
+    enabled: isTeacher ? canRead('students.read_assigned') : canRead('students.read'),
+  })
+  const profile = useQuery({
+    queryKey: ['role-portal', 'teacher-profile'],
+    queryFn: schoolApi.teachers.meProfile,
+    enabled: isTeacher && canRead('teachers.read_own_profile'),
   })
   const teachingAssignments = useQuery({
     queryKey: queryKeys.teachingAssignments,
     queryFn: rolePortalApi.teachingAssignments.list,
-    enabled: isTeacher,
-  })
-  const classes = useQuery({
-    queryKey: ['role-portal', 'classes'],
-    queryFn: async () =>
-      (await schoolApi.classes.list(
-        { page: 1, limit: 100, sort_by: 'name', sort_order: 'asc' },
-        { status: 'active' },
-      )).items,
     enabled: isTeacher,
   })
   const assignments = useQuery({
@@ -73,7 +73,21 @@ function usePortalQueries(isTeacher: boolean) {
     queryFn: rolePortalApi.events.list,
     enabled: canRead('events.read'),
   })
-  return { students, teachingAssignments, classes, assignments, timetable, assessments, events }
+  const academicExaminations = useQuery({
+    queryKey: queryKeys.academicExaminations,
+    queryFn: () => schoolApi.academics.examinations(),
+    enabled: isTeacher && canRead('academics.marks.manage'),
+  })
+  return {
+    students,
+    profile,
+    teachingAssignments,
+    assignments,
+    timetable,
+    assessments,
+    events,
+    academicExaminations,
+  }
 }
 
 function formatDay(day: number) {
@@ -264,13 +278,7 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
   const [statusMessage, setStatusMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [saving, setSaving] = useState(false)
-  const [mappingClassId, setMappingClassId] = useState('')
-  const [mappingSubjectId, setMappingSubjectId] = useState('')
-  const subjectsForClass = useQuery({
-    queryKey: ['role-portal', 'class-subjects', mappingClassId],
-    queryFn: () => schoolApi.classes.subjects(Number(mappingClassId)),
-    enabled: Boolean(mappingClassId),
-  })
+  const [academicExamId, setAcademicExamId] = useState('')
 
   const invalidate = async (...keys: (readonly string[])[]) => {
     await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
@@ -313,16 +321,35 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
   const assessments = data.assessments.data ?? []
   const events = data.events.data ?? []
   const students = data.students.data?.items ?? []
+  const academicExaminations = data.academicExaminations.data ?? []
+  const selectedAcademicExam = academicExaminations.find(
+    (examination) => examination.id === Number(academicExamId),
+  )
+  const academicRoster = useQuery({
+    queryKey: ['role-portal', 'academic-roster', academicExamId],
+    queryFn: () => schoolApi.academics.examinationRoster(Number(academicExamId)),
+    enabled: isTeacher && selectedAcademicExam?.status === 'scheduled',
+  })
+  const canReadAcademicResults = user?.permissions?.includes('academics.results.read') ?? false
+  const academicResults = useQuery({
+    queryKey: ['role-portal', 'academic-results', academicExamId],
+    queryFn: () => schoolApi.academics.results(Number(academicExamId)),
+    enabled: isTeacher
+      && canReadAcademicResults
+      && (selectedAcademicExam?.status === 'published' || selectedAcademicExam?.status === 'locked'),
+  })
+  const teacherProfile = data.profile.data
   const teachingAssignments = data.teachingAssignments.data ?? []
   const currentRoles = user?.roles ?? []
   const loadErrors = [
     data.students.error,
+    data.profile.error,
     data.teachingAssignments.error,
-    data.classes.error,
     data.assignments.error,
     data.timetable.error,
     data.assessments.error,
     data.events.error,
+    data.academicExaminations.error,
   ].filter(Boolean)
 
   if (
@@ -331,7 +358,8 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
     || data.timetable.isPending
     || data.assessments.isPending
     || data.events.isPending
-    || (isTeacher && (data.teachingAssignments.isPending || data.classes.isPending))
+    || data.academicExaminations.isLoading
+    || (isTeacher && (data.profile.isPending || data.teachingAssignments.isPending))
   ) {
     return <LoadingState label="Loading your school portal" />
   }
@@ -341,12 +369,13 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
         description={toApiError(loadErrors[0]).message}
         onRetry={() => void Promise.all([
           data.students.refetch(),
+          data.profile.refetch(),
           data.teachingAssignments.refetch(),
-          data.classes.refetch(),
           data.assignments.refetch(),
           data.timetable.refetch(),
           data.assessments.refetch(),
           data.events.refetch(),
+          data.academicExaminations.refetch(),
         ])}
         title="Portal data could not be loaded"
       />
@@ -367,91 +396,156 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
   }
 
   const isAdmin = currentRoles.includes('ADMIN') || currentRoles.includes('SUPER_ADMIN')
-  const activeClasses = data.classes.data ?? []
+  const activeClasses = [...new Map(teachingAssignments.map((item) => [
+    item.class_id,
+    { id: item.class_id, academic_year: item.academic_year },
+  ])).values()]
   const mappedOptions = teachingAssignments.map((item) => ({
     value: `${item.class_id}:${item.subject_id}`,
-    label: `${item.class_name} · ${item.subject_name}`,
+    label: `${item.class_name}${item.section ? ` · ${item.section}` : ''} · ${item.academic_year} · ${item.subject_name}`,
   }))
+
+  function saveExaminationMarks(event: FormEvent<HTMLFormElement>, studentId: number) {
+    event.preventDefault()
+    if (!selectedAcademicExam) return
+
+    setErrorMessage('')
+    setStatusMessage('')
+    const formData = new FormData(event.currentTarget)
+    const marks: AcademicMarkInput[] = []
+    for (const subject of academicRoster.data?.find((student) => student.student_id === studentId)?.subjects ?? []) {
+      for (const component of subject.components) {
+        const status = String(formData.get(`status:${component.id}`)) as AcademicMarkInput['status']
+        const scoreValue = String(formData.get(`score:${component.id}`) ?? '')
+        const remarks = String(formData.get(`remarks:${component.id}`) ?? '').trim()
+        if (status === 'PRESENT' && !scoreValue.trim()) {
+          setErrorMessage(`Enter a score for ${subject.subject_name} · ${component.name}, or mark the student absent.`)
+          return
+        }
+        const score = status === 'PRESENT' ? Number(scoreValue) : null
+        if (score !== null && (!Number.isFinite(score) || score < 0 || score > component.max_marks)) {
+          setErrorMessage(`${subject.subject_name} · ${component.name} must be between 0 and ${component.max_marks}.`)
+          return
+        }
+        marks.push({
+          student_id: studentId,
+          component_id: component.id,
+          status,
+          obtained_marks: score,
+          remarks: remarks || null,
+        })
+      }
+    }
+
+    void runOperation(
+      () => schoolApi.academics.enterMarks(selectedAcademicExam.id, marks),
+      'Examination marks saved.',
+      [['role-portal', 'academic-roster', academicExamId]],
+      event.currentTarget,
+    )
+  }
 
   return (
     <>
       <PageHeader
         title="Teacher workspace"
-        description="Manage academic work, review student records, and send school events for administrator review."
-        actions={<Link className="text-sm font-semibold text-teal-800 hover:underline" to="/students">Manage students</Link>}
+        description="View your assigned sections and students, manage academic work, and send school events for administrator review."
       />
       {statusMessage ? <div className="mb-5"><SuccessState title="Saved" description={statusMessage} /></div> : null}
       {errorMessage ? <div className="mb-5"><ErrorState description={errorMessage} title="Could not save changes" /></div> : null}
       <div className="mb-5 flex flex-wrap gap-2">
         <Link className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-50" to="/inquiries">Review inquiries</Link>
         <Link className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-50" to="/admissions">Review admissions</Link>
-        <Link className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-50" to="/subjects">Manage subjects</Link>
+        <a className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-50" href="#assigned-students">My students</a>
         <Link className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-50" to="/events">School events</Link>
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>My class and subject mappings</CardTitle>
-            <CardDescription>You can map or remove only your own teaching assignments. Existing class subject offerings are required.</CardDescription>
+            <CardTitle>My teaching assignments</CardTitle>
+            <CardDescription>School administrators manage these class, section, year, and subject assignments.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent>
             {teachingAssignments.map((item) => (
-              <div className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm" key={`${item.class_id}:${item.subject_id}`}>
-                <span>{item.class_name} · {item.subject_name}</span>
-                <button
-                  className="text-sm font-medium text-destructive underline-offset-2 hover:underline"
-                  disabled={saving}
-                  onClick={() => void runOperation(
-                    () => rolePortalApi.teachingAssignments.remove(item.class_id, item.subject_id),
-                    'Your class and subject mapping was removed.',
-                    [queryKeys.teachingAssignments],
-                  )}
-                  type="button"
-                >
-                  Remove
-                </button>
+              <div className="border-b border-border py-3 last:border-0" key={`${item.class_id}:${item.subject_id}`}>
+                <p className="font-medium">{item.class_name}{item.section ? ` · Section ${item.section}` : ''}</p>
+                <p className="text-sm text-muted-foreground">{item.academic_year} · {item.subject_name}</p>
               </div>
             ))}
-            <form
-              className="grid gap-3 sm:grid-cols-2"
-              onSubmit={(event) => void submit(
-                event,
-                (form) => rolePortalApi.teachingAssignments.add(
-                  Number(form.get('class_id')),
-                  Number(form.get('subject_id')),
-                ),
-                'Your teaching assignment was added.',
-                [queryKeys.teachingAssignments],
-              )}
-            >
-              <ClassRecordSelector
-                classes={activeClasses}
-                className="sm:col-span-2"
-                labelPrefix="Class"
-                onChange={(_, schoolClass) => {
-                  setMappingClassId(schoolClass ? String(schoolClass.id) : '')
-                  setMappingSubjectId('')
-                }}
-              />
-              <input name="class_id" type="hidden" value={mappingClassId} />
-              <label className="grid gap-1 text-sm font-medium" htmlFor="mapping-subject">Subject offered to class</label>
-              <select
-                className="min-h-10 rounded-lg border border-input bg-background px-3 text-sm"
-                id="mapping-subject"
-                name="subject_id"
-                onChange={(event) => setMappingSubjectId(event.target.value)}
-                required
-                value={mappingSubjectId}
-              >
-                <option value="">Select a subject</option>
-                {(subjectsForClass.data ?? []).map((subject) => (
-                  <option key={subject.id} value={subject.id}>{subject.name}</option>
-                ))}
-              </select>
-              <button className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2" disabled={saving || !mappingClassId || !mappingSubjectId} type="submit">
-                Add my mapping
-              </button>
+            {!teachingAssignments.length ? (
+              <EmptyState title="No teaching assignments" description="Ask the school administrator to assign your classes and subjects." />
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>My profile</CardTitle>
+            <CardDescription>
+              {teacherProfile?.employee_no} · {teacherProfile?.designation || 'Teacher'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(
+              event,
+              (form) => schoolApi.teachers.updateMeProfile({
+                email: String(form.get('email')),
+                phone: String(form.get('phone') || '') || null,
+                alternate_phone: String(form.get('alternate_phone') || '') || null,
+                current_address: String(form.get('current_address') || '') || null,
+                permanent_address: String(form.get('permanent_address') || '') || null,
+                city: String(form.get('city') || '') || null,
+                state: String(form.get('state') || '') || null,
+                postal_code: String(form.get('postal_code') || '') || null,
+              }),
+              'Your profile was updated.',
+              [['role-portal', 'teacher-profile']],
+            )}>
+              <label className="grid gap-1 text-sm font-medium" htmlFor="teacher-profile-email">Work email</label>
+              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" defaultValue={teacherProfile?.email ?? ''} id="teacher-profile-email" name="email" required type="email" />
+              <label className="grid gap-1 text-sm font-medium" htmlFor="teacher-profile-phone">Phone</label>
+              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" defaultValue={teacherProfile?.phone ?? ''} id="teacher-profile-phone" name="phone" type="tel" />
+              <label className="grid gap-1 text-sm font-medium" htmlFor="teacher-profile-alt-phone">Alternate phone</label>
+              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" defaultValue={teacherProfile?.alternate_phone ?? ''} id="teacher-profile-alt-phone" name="alternate_phone" type="tel" />
+              <label className="grid gap-1 text-sm font-medium sm:col-span-2" htmlFor="teacher-profile-current-address">Current address</label>
+              <textarea className="min-h-16 rounded-lg border border-input px-3 py-2 text-sm sm:col-span-2" defaultValue={teacherProfile?.current_address ?? ''} id="teacher-profile-current-address" name="current_address" />
+              <label className="grid gap-1 text-sm font-medium sm:col-span-2" htmlFor="teacher-profile-permanent-address">Permanent address</label>
+              <textarea className="min-h-16 rounded-lg border border-input px-3 py-2 text-sm sm:col-span-2" defaultValue={teacherProfile?.permanent_address ?? ''} id="teacher-profile-permanent-address" name="permanent_address" />
+              <label className="grid gap-1 text-sm font-medium" htmlFor="teacher-profile-city">City</label>
+              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" defaultValue={teacherProfile?.city ?? ''} id="teacher-profile-city" name="city" />
+              <label className="grid gap-1 text-sm font-medium" htmlFor="teacher-profile-state">State</label>
+              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" defaultValue={teacherProfile?.state ?? ''} id="teacher-profile-state" name="state" />
+              <label className="grid gap-1 text-sm font-medium" htmlFor="teacher-profile-postal-code">Postal code</label>
+              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" defaultValue={teacherProfile?.postal_code ?? ''} id="teacher-profile-postal-code" name="postal_code" />
+              <button className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2" disabled={saving} type="submit">Save profile</button>
             </form>
+          </CardContent>
+        </Card>
+
+        <Card id="assigned-students">
+          <CardHeader>
+            <CardTitle>My assigned students</CardTitle>
+            <CardDescription>
+              Only students in sections assigned to you are shown ({students.length} loaded).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {students.map((student) => (
+              <article className="border-b border-border py-3 last:border-0" key={student.id}>
+                <p className="font-medium">{student.first_name} {student.last_name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {student.student_code} · Class record {student.current_class_id ?? 'not assigned'}
+                </p>
+                {student.email || student.phone ? (
+                  <p className="mt-1 text-sm text-slate-600">
+                    {[student.email, student.phone].filter(Boolean).join(' · ')}
+                  </p>
+                ) : null}
+              </article>
+            ))}
+            {!students.length ? (
+              <EmptyState title="No assigned students" description="No active students are enrolled in your assigned sections." />
+            ) : null}
           </CardContent>
         </Card>
 
@@ -514,95 +608,140 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle>Create assessment</CardTitle><CardDescription>Assessments remain unpublished until you publish them.</CardDescription></CardHeader>
-          <CardContent>
-            <form className="grid gap-3" onSubmit={(event) => void submit(
-              event,
-              (form) => {
-                const [selectedClassId, selectedSubjectId] = String(form.get('teaching_assignment')).split(':').map(Number)
-                return rolePortalApi.assessments.create({
-                  name: String(form.get('name')),
-                  assessment_type: form.get('assessment_type') as 'unit_test' | 'periodic_test' | 'mid_term' | 'final_exam' | 'assignment' | 'quiz' | 'practical' | 'oral',
-                  class_id: selectedClassId,
-                  subject_id: selectedSubjectId,
-                  assessment_date: String(form.get('assessment_date')),
-                  max_score: Number(form.get('max_score')),
-                })
-              },
-              'Assessment created as unpublished.',
-              [queryKeys.assessments],
-            )}>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="assessment-name">Assessment name</label>
-              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" id="assessment-name" maxLength={200} name="name" required />
-              <label className="grid gap-1 text-sm font-medium" htmlFor="assessment-type">Type</label>
-              <select className="min-h-10 rounded-lg border border-input px-3 text-sm" id="assessment-type" name="assessment_type">
-                {['unit_test', 'periodic_test', 'mid_term', 'final_exam', 'assignment', 'quiz', 'practical', 'oral'].map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle>Examination marks</CardTitle>
+            <CardDescription>
+              Select an examination created by the school. You can enter marks only for your assigned subjects; administrators publish final results.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {data.academicExaminations.isError ? (
+              <ErrorState description={toApiError(data.academicExaminations.error).message} onRetry={() => void data.academicExaminations.refetch()} />
+            ) : null}
+            <label className="grid max-w-xl gap-1 text-sm font-medium" htmlFor="academic-exam-select">
+              Examination
+              <select
+                className="min-h-10 rounded-lg border border-input px-3 text-sm"
+                id="academic-exam-select"
+                onChange={(event) => setAcademicExamId(event.target.value)}
+                value={academicExamId}
+              >
+                <option value="">Select an examination</option>
+                {academicExaminations.map((examination) => (
+                  <option key={examination.id} value={examination.id}>
+                    {examination.name} · {examination.start_date} · {examination.status}
+                  </option>
+                ))}
               </select>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="assessment-mapping">Class and subject</label>
-              <select className="min-h-10 rounded-lg border border-input px-3 text-sm" id="assessment-mapping" name="teaching_assignment" required>
-                <option value="">Select mapped class and subject</option>
-                {mappedOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="assessment-date">Date</label>
-              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" id="assessment-date" name="assessment_date" type="date" required />
-              <label className="grid gap-1 text-sm font-medium" htmlFor="assessment-max-score">Maximum score</label>
-              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" id="assessment-max-score" min="0.01" name="max_score" step="0.01" type="number" required />
-              <button className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} type="submit">Create assessment</button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle>Enter student results</CardTitle><CardDescription>Scores are limited to the assessment maximum; absent students are recorded without a score.</CardDescription></CardHeader>
-          <CardContent>
-            <form className="grid gap-3" onSubmit={(event) => void submit(
-              event,
-              (form) => {
-                const status = String(form.get('result_status')) as 'present' | 'absent'
-                const scoreValue = String(form.get('score') ?? '')
-                return rolePortalApi.assessments.saveResult(
-                  Number(form.get('assessment_id')),
-                  Number(form.get('student_id')),
-                  { score: status === 'absent' || !scoreValue ? null : Number(scoreValue), result_status: status },
-                )
-              },
-              'Student result saved.',
-              [queryKeys.assessments],
-            )}>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="result-assessment">Assessment</label>
-              <select className="min-h-10 rounded-lg border border-input px-3 text-sm" id="result-assessment" name="assessment_id" required>
-                <option value="">Select an unpublished assessment</option>
-                {assessments.filter((assessment) => !assessment.is_published).map((assessment) => <option key={assessment.id} value={assessment.id}>{assessment.name}</option>)}
-              </select>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="result-student">Student</label>
-              <select className="min-h-10 rounded-lg border border-input px-3 text-sm" id="result-student" name="student_id" required>
-                <option value="">Select a student</option>
-                {students.map((student) => <option key={student.id} value={student.id}>{student.first_name} {student.last_name} · {student.admission_no || student.id}</option>)}
-              </select>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="result-status">Attendance</label>
-              <select className="min-h-10 rounded-lg border border-input px-3 text-sm" id="result-status" name="result_status">
-                <option value="present">Present</option><option value="absent">Absent</option>
-              </select>
-              <label className="grid gap-1 text-sm font-medium" htmlFor="result-score">Score (required when present)</label>
-              <input className="min-h-10 rounded-lg border border-input px-3 text-sm" id="result-score" min="0" name="score" step="0.01" type="number" />
-              <button className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} type="submit">Save result</button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle>Assessments</CardTitle><CardDescription>Review recorded results before publishing.</CardDescription></CardHeader>
-          <CardContent className="space-y-3">
-            {assessments.length ? assessments.map((assessment) => (
-              <div className="border-b border-border py-3 last:border-0" key={assessment.id}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><p className="font-medium">{assessment.name}</p><p className="text-sm text-muted-foreground">{assessment.assessment_type.replaceAll('_', ' ')} · max {assessment.max_score} · {assessment.is_published ? 'published' : 'unpublished'}</p></div>
-                  {!assessment.is_published ? <button className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50" disabled={saving} onClick={() => void runOperation(() => rolePortalApi.assessments.publish(assessment.id), 'Assessment published.', [queryKeys.assessments])} type="button">Publish results</button> : null}
-                </div>
-                <p className="mt-2 text-sm text-slate-600">{assessment.results.length} result(s) entered.</p>
+            </label>
+            {!academicExaminations.length ? (
+              <EmptyState
+                title="No examinations available"
+                description="The school must schedule an examination for one of your assigned classes before marks can be entered."
+              />
+            ) : null}
+            {selectedAcademicExam?.status === 'scheduled' ? (
+              academicRoster.isPending ? <LoadingState label="Loading examination roster" /> : null
+            ) : null}
+            {academicRoster.error ? (
+              <ErrorState description={toApiError(academicRoster.error).message} onRetry={() => void academicRoster.refetch()} />
+            ) : null}
+            {selectedAcademicExam?.status === 'scheduled' && academicRoster.data?.length === 0 ? (
+              <EmptyState title="No eligible students" description="There are no active students in this examination class assigned to your subjects." />
+            ) : null}
+            {selectedAcademicExam?.status === 'scheduled' ? (
+              <div className="space-y-4">
+                {academicRoster.data?.map((student) => (
+                  <article className="rounded-xl border border-border p-4" key={student.student_id}>
+                    <h3 className="font-semibold">{student.student_name}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {student.student_code}{student.roll_number ? ` · Roll ${student.roll_number}` : ''}
+                    </p>
+                    <form className="mt-4 grid gap-4" onSubmit={(event) => saveExaminationMarks(event, student.student_id)}>
+                      {student.subjects.map((subject) => (
+                        <fieldset className="grid gap-3 rounded-lg bg-slate-50 p-3" key={subject.subject_id}>
+                          <legend className="px-1 text-sm font-semibold">{subject.subject_name}</legend>
+                          {subject.components.map((component) => (
+                            <div className="grid gap-2 sm:grid-cols-4" key={component.id}>
+                              <label className="text-sm sm:col-span-1" htmlFor={`mark-status-${student.student_id}-${component.id}`}>
+                                {component.name} · max {component.max_marks}
+                              </label>
+                              <select
+                                className="min-h-10 rounded-lg border border-input px-3 text-sm"
+                                defaultValue={component.status === 'ABSENT' || component.status === 'EXEMPTED' ? component.status : 'PRESENT'}
+                                id={`mark-status-${student.student_id}-${component.id}`}
+                                name={`status:${component.id}`}
+                              >
+                                <option value="PRESENT">Present</option>
+                                <option value="ABSENT">Absent</option>
+                                <option value="EXEMPTED">Exempted</option>
+                              </select>
+                              <input
+                                aria-label={`${subject.subject_name} ${component.name} score`}
+                                className="min-h-10 rounded-lg border border-input px-3 text-sm"
+                                defaultValue={component.obtained_marks ?? ''}
+                                max={component.max_marks}
+                                min="0"
+                                name={`score:${component.id}`}
+                                placeholder="Score"
+                                step="0.01"
+                                type="number"
+                              />
+                              <input
+                                aria-label={`${subject.subject_name} ${component.name} remarks`}
+                                className="min-h-10 rounded-lg border border-input px-3 text-sm"
+                                defaultValue={component.remarks ?? ''}
+                                maxLength={500}
+                                name={`remarks:${component.id}`}
+                                placeholder="Optional remarks"
+                              />
+                            </div>
+                          ))}
+                        </fieldset>
+                      ))}
+                      {student.subjects.length ? (
+                        <button className="min-h-10 justify-self-start rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} type="submit">
+                          Save marks
+                        </button>
+                      ) : <p className="text-sm text-muted-foreground">No subjects are assigned to you for this student.</p>}
+                    </form>
+                  </article>
+                ))}
               </div>
-            )) : <p className="text-sm text-muted-foreground">No assessments have been created.</p>}
+            ) : null}
+            {(selectedAcademicExam?.status === 'published' || selectedAcademicExam?.status === 'locked') && canReadAcademicResults ? (
+              <section className="space-y-3">
+                <h3 className="font-semibold">Published results for your subjects</h3>
+                {academicResults.isPending ? <LoadingState label="Loading published results" /> : null}
+                {academicResults.error ? (
+                  <ErrorState description={toApiError(academicResults.error).message} onRetry={() => void academicResults.refetch()} />
+                ) : null}
+                {academicResults.data?.length ? academicResults.data.map((result) => {
+                  const resultStudent = students.find((student) => student.id === result.student_id)
+                  const studentName = resultStudent
+                    ? `${resultStudent.first_name} ${resultStudent.last_name}`
+                    : `Student ${result.student_id}`
+                  return (
+                    <article className="rounded-lg border border-border p-3" key={result.student_id}>
+                      <p className="font-medium">
+                        {studentName} · {result.percentage}% · Grade {result.grade} · {result.status}
+                      </p>
+                      <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                        {result.subjects.map((subject) => (
+                          <li key={subject.subject_id}>
+                            {subject.subject_name}: {subject.obtained_marks}/{subject.max_marks} · {subject.grade} · {subject.status}
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  )
+                }) : null}
+              </section>
+            ) : null}
+            {selectedAcademicExam && selectedAcademicExam.status !== 'scheduled' && selectedAcademicExam.status !== 'published' && selectedAcademicExam.status !== 'locked' ? (
+              <p className="text-sm text-muted-foreground">This examination is not scheduled yet. Marks entry will be available after the administrator schedules it.</p>
+            ) : null}
           </CardContent>
         </Card>
 

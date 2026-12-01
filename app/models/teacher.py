@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -35,9 +36,23 @@ class Teacher(Base, TimestampMixin):
     )
     employee_no: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    middle_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     phone: Mapped[str | None] = mapped_column(String(30), unique=True, nullable=True)
+    alternate_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
+    gender: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    designation: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    department: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    qualification: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    experience_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), nullable=True)
+    employment_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    permanent_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    current_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    state: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    postal_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     joining_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(
         String(50),
@@ -49,9 +64,8 @@ class Teacher(Base, TimestampMixin):
     salary: Mapped["TeacherSalary | None"] = relationship(back_populates="teacher", uselist=False)
     attendances: Mapped[list["TeacherAttendance"]] = relationship(back_populates="teacher")
     salary_payments: Mapped[list["TeacherSalaryPayment"]] = relationship(back_populates="teacher")
-    homeroom_class: Mapped["Class | None"] = relationship(  # noqa: F821
+    homeroom_classes: Mapped[list["Class"]] = relationship(  # noqa: F821
         back_populates="class_teacher",
-        uselist=False,
     )
     class_subject_assignments: Mapped[list["TeacherClassSubject"]] = relationship(  # noqa: F821
         back_populates="teacher",

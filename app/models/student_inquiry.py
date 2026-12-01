@@ -76,7 +76,7 @@ class StudentInquiry(Base, TimestampMixin):
     duplicate_key: Mapped[str | None] = mapped_column(
         String(64),
         nullable=True,
-        comment="Normalized applicant identity key; null when reapplication is allowed",
+        comment="Normalized applicant identity key used to prevent duplicate inquiries",
     )
 
     # --- Student profile (from public form) ---

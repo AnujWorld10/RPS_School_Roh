@@ -43,6 +43,7 @@ class StudentPortalProfileResponse(BaseModel):
     class_name: str | None
     section: str | None
     academic_year: str | None
+    stream: str | None = None
     email: str
     phone: str | None
     address: str | None

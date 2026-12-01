@@ -8,9 +8,11 @@ from app.core.exceptions import (
     AuthenticationException,
     AuthorizationException,
     ConflictException,
+    TokenExpiredException,
     TokenInvalidException,
     ValidationException,
 )
+from app.core.logging.service_events import log_authentication_failure
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -95,7 +97,7 @@ class AuthService:
                 )
 
         with transaction(self.session):
-            user = self.users.create(
+            created_user = self.users.create(
                 User(
                     first_name=payload.first_name,
                     last_name=payload.last_name,
@@ -105,8 +107,8 @@ class AuthService:
                     status=UserStatus.ACTIVE.value,
                 )
             )
-            self.users.assign_roles(user.id, [role.id for role in roles])
-            user = self.users.get_with_roles(user.id)
+            self.users.assign_roles(created_user.id, [role.id for role in roles])
+            user = self.users.get_with_roles(created_user.id)
             assert user is not None
             self.audit.log(
                 action="user.register",
@@ -121,8 +123,10 @@ class AuthService:
     def login(self, payload: LoginRequest, request: Request) -> dict:
         user = self.users.get_by_email(payload.email)
         if not user or not verify_password(payload.password, user.password_hash):
+            log_authentication_failure(request, "login")
             raise AuthenticationException("Invalid email or password")
         if user.status != UserStatus.ACTIVE.value:
+            log_authentication_failure(request, "login")
             raise AuthenticationException("User account is not active")
         portal_roles = {
             "student": {"STUDENT"},
@@ -133,6 +137,7 @@ class AuthService:
         if payload.portal is not None:
             roles, _ = _collect_roles_and_permissions(user)
             if not portal_roles[payload.portal].intersection(roles):
+                log_authentication_failure(request, "login")
                 raise AuthenticationException("Invalid email or password")
 
         access_token = create_access_token(user_id=user.id)
@@ -163,19 +168,26 @@ class AuthService:
             "expires_in": self.settings.access_token_expire_minutes * 60,
         }
 
-    def refresh(self, refresh_token: str) -> dict:
+    def refresh(self, refresh_token: str, request: Request) -> dict:
         from app.core.security import decode_token
 
-        payload = decode_token(refresh_token)
+        try:
+            payload = decode_token(refresh_token)
+        except (TokenExpiredException, TokenInvalidException):
+            log_authentication_failure(request, "refresh")
+            raise
         if payload.get("type") != "refresh":
+            log_authentication_failure(request, "refresh")
             raise TokenInvalidException("Refresh token is invalid or revoked")
 
         stored = self.tokens.get_by_hash(hash_token(refresh_token))
         if not stored or stored.revoked_at is not None:
+            log_authentication_failure(request, "refresh")
             raise TokenInvalidException("Refresh token is invalid or revoked")
 
         user = self.users.get_with_roles(int(payload["sub"]))
         if not user or user.status != UserStatus.ACTIVE.value:
+            log_authentication_failure(request, "refresh")
             raise TokenInvalidException("Refresh token is invalid or revoked")
 
         access_token = create_access_token(user_id=user.id)
@@ -188,6 +200,7 @@ class AuthService:
     def logout(self, refresh_token: str, user_id: int, request: Request) -> None:
         stored = self.tokens.get_by_hash(hash_token(refresh_token))
         if not stored or stored.user_id != user_id or stored.revoked_at is not None:
+            log_authentication_failure(request, "logout")
             raise TokenInvalidException("Refresh token is invalid or revoked")
 
         with transaction(self.session):
@@ -215,6 +228,7 @@ class AuthService:
             )
         user = self.users.get_with_roles(user_id)
         if not user or not verify_password(payload.current_password, user.password_hash):
+            log_authentication_failure(request, "password_change")
             raise ValidationException("Current password is incorrect", field="current_password")
 
         with transaction(self.session):

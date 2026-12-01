@@ -14,6 +14,7 @@ from app.models.student import Student
 
 ADM_PREFIX = "ADM"
 STUDENT_PREFIX = "RPS"
+TEACHER_PREFIX = "RPS-TCH-"
 
 
 def _next_serial(session: Session, model, code_column, prefix: str, year: int) -> int:
@@ -69,6 +70,22 @@ def generate_student_code(session: Session) -> str:
     sequence.last_value += 1
     session.flush()
     return f"{STUDENT_PREFIX}{sequence.last_value:05d}"
+
+
+def generate_teacher_code(session: Session) -> str:
+    """Allocate the next school-wide teacher business ID."""
+    sequence = session.scalar(
+        select(BusinessIDSequence)
+        .where(BusinessIDSequence.sequence_name == "teacher")
+        .with_for_update()
+    )
+    if sequence is None:
+        raise RuntimeError(
+            "The teacher ID sequence is missing; apply database migrations and seed data."
+        )
+    sequence.last_value += 1
+    session.flush()
+    return f"{TEACHER_PREFIX}{sequence.last_value:05d}"
 
 
 def allocate_roll_number(session: Session, class_id: int, academic_year: str) -> int:

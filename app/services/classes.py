@@ -170,10 +170,6 @@ class ClassService:
                 raise NotFoundException("Class not found")
             if not active_teacher_exists(self.session, teacher_id):
                 raise NotFoundException("Active teacher not found")
-            if self.repo.class_teacher_assigned_elsewhere(teacher_id, class_id):
-                raise ConflictException(
-                    "A teacher can be designated class teacher for only one class"
-                )
             if (
                 school_class.class_teacher_id is not None
                 and school_class.class_teacher_id != teacher_id
@@ -183,21 +179,22 @@ class ClassService:
                     "Class already has a designated class teacher; remove the current "
                     "assignment first"
                 )
-            try:
-                school_class.class_teacher_id = teacher_id
-                self.repo.update(school_class)
-                self.audit.log(
-                    action="class.class_teacher.assign",
-                    entity_type="class",
-                    entity_id=class_id,
-                    actor_user_id=actor_id,
-                    new_values={"teacher_id": teacher_id},
-                    request=request,
-                )
-            except IntegrityError as exc:
-                raise ConflictException(
-                    "A teacher can be designated class teacher for only one class"
-                ) from exc
+            previous_teacher_id = school_class.class_teacher_id
+            school_class.class_teacher_id = teacher_id
+            self.repo.update(school_class)
+            self.audit.log(
+                action="class.class_teacher.assign",
+                entity_type="class",
+                entity_id=class_id,
+                actor_user_id=actor_id,
+                old_values=(
+                    {"teacher_id": previous_teacher_id}
+                    if previous_teacher_id is not None and previous_teacher_id != teacher_id
+                    else None
+                ),
+                new_values={"teacher_id": teacher_id},
+                request=request,
+            )
 
     def remove_class_teacher(
         self,
@@ -220,6 +217,7 @@ class ClassService:
                 entity_id=class_id,
                 actor_user_id=actor_id,
                 old_values={"teacher_id": teacher_id},
+                new_values={"teacher_id": None},
                 request=request,
             )
 

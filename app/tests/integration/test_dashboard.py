@@ -16,7 +16,7 @@ def create_inquiry(client, db_session, name: str) -> StudentInquiry:
         "gender": "female",
         "father_name": f"Parent {name}",
         "dob": "2017-01-02",
-        "parent_mobile": f"+9198765432{len(name):02d}",
+        "parent_mobile": "9123456789",
         "email": f"{name.lower()}@example.com",
         "address": "1 School Road",
         "last_school": "Previous School",
@@ -39,7 +39,8 @@ def test_dashboard_summary_returns_live_status_counts_and_timezone_aware_upcomin
     auth_headers,
 ):
     for index, admission_status in enumerate(AdmissionStatus):
-        inquiry = create_inquiry(client, db_session, f"Applicant{index}")
+        applicant_name = f"Applicant{chr(ord('A') + index)}"
+        inquiry = create_inquiry(client, db_session, applicant_name)
         db_session.add(
             InquiryAdmission(
                 admission_code=f"ADM2026{index:05d}",

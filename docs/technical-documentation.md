@@ -384,6 +384,7 @@ SCHOOL_MANAGEMENT/
 │   │   ├── logging/              # Centralized structured logging (daily files + retention)
 │   │   │   ├── setup.py          # setup_logging()
 │   │   │   ├── formatters.py     # JSON formatter with source + request context
+│   │   │   ├── service_events.py # Safe post-commit service and authentication events
 │   │   │   ├── handlers.py       # daily named file handler + cleanup utilities
 │   │   │   └── context.py        # request/endpoint extraction helpers
 │   │   ├── middleware.py         # Request ID + request lifecycle logging
@@ -500,6 +501,7 @@ python scripts/cleanup_logs.py
 | `014_student_portal` | `014_student_portal.py` | Add student portal account links and ID sequencing |
 | `015_admission_details` | `015_admission_details.py` | Add admission workflow details |
 | `016_subject_results_management` | `016_subject_results_management.py` | Add elective selections, configurable class offerings, examination components and marks, grading rules, results, and academic permissions |
+| `017_student_stream_grading` | `017_student_stream_grading_and_subject_results.py` | Add senior student streams, per-class grading scale assignments, and per-subject examination results |
 
 #### Migration Safety Notes (Important)
 
@@ -575,6 +577,12 @@ erDiagram
     subjects ||--o{ class_subjects : offered_to
     teachers ||--o{ teacher_class_subjects : teaches
     class_subjects ||--o{ teacher_class_subjects : staffed_by
+    classes ||--o{ examinations : assesses
+    examinations ||--o{ examination_subjects : contains
+    examination_subjects ||--o{ examination_components : evaluates
+    examinations ||--o{ examination_results : publishes
+    examination_subjects ||--o{ student_subject_results : details
+    students ||--o{ student_subject_results : receives
     teachers ||--o| teacher_salary : has
     teachers ||--o{ teacher_attendance : has
     teachers ||--o{ teacher_salary_payments : receives
@@ -638,6 +646,8 @@ route's rules and runtime handlers.
 Clients send `Authorization: Bearer <access-token>` to protected routes. Public inquiry
 status lookup and update use the applicant's inquiry code, email, and parent mobile for
 verification; see the operation-specific header/body details in the API reference.
+New inquiries require a parent mobile number containing exactly 10 digits. If a student
+mobile number is supplied, it must also contain exactly 10 digits.
 
 ---
 
@@ -768,16 +778,17 @@ stateDiagram-v2
   birth. The three names have whitespace collapsed and are case-folded; DOB is serialized as
   ISO date. The canonical identity JSON is SHA-256 hashed into `duplicate_key`. Email,
   phone, middle name, and gender are not part of duplicate identity.
-- The nullable unique index on `duplicate_key` is the concurrency guard for active keyed
-  inquiries. The repository also checks legacy rows without relying on a key. If a database
+- The nullable unique index on `duplicate_key` is the concurrency guard for keyed inquiries
+  in every workflow status. The repository also checks legacy rows without a key. If a database
   integrity error occurs during submission, the service checks whether a duplicate explains
   the conflict and returns the duplicate conflict when it does; unrelated integrity errors
   are not silently converted.
-- `REJECTED` and `INTERVIEW_FAIL` inquiries release the identity key and allow a new
-  application. Those original inquiry records remain locked; reapplication creates a new
-  inquiry. An identical first/last/guardian/DOB combination—including twins with identical
-  names and DOB—cannot be distinguished by the current identity fields and may be treated
-  as a duplicate; this requires a separate identity policy if it must be supported.
+- Duplicate identity applies across all statuses, including `REJECTED` and `INTERVIEW_FAIL`;
+  terminal inquiries retain their identity key and cannot be resubmitted as new inquiries.
+  Legacy terminal rows with null keys are checked against their stored identity fields.
+  An identical first/last/guardian/DOB combination—including twins with identical names and
+  DOB—cannot be distinguished by the current identity fields and may be treated as a duplicate;
+  this requires a separate identity policy if it must be supported.
 - An admission can be opened only after `INTERVIEW_PASS`. Creating it sets the admission
   to `submitted` and moves the inquiry to `DOCUMENT_PENDING`.
 - The four required document types are `progress_report`, `transfer_certificate`,
@@ -795,7 +806,7 @@ stateDiagram-v2
   inquiry rather than an edit to that locked record.
 
 The duplicate behavior is covered by unit tests for exact and case-insensitive matches,
-different names/DOB, reapplication after rejection/interview failure, and the service
+different names/DOB, terminal inquiries, legacy rows with null keys, and the service
 conflict path. A duplicate submission returns HTTP 409 with the standard error envelope;
 see the shared runtime error examples in the API reference.
 
@@ -816,7 +827,13 @@ see the shared runtime error examples in the API reference.
 - React Hook Form and Zod provide client-side field validation; forms disable native browser
   validation bubbles so field errors are displayed consistently. Backend validation remains
   authoritative, and its field-level error details are included in the shared API error.
-- Inquiry date of birth is validated as an ISO date and cannot be in the future.
+- Inquiry requests use `date_of_birth`; legacy request bodies using `dob` remain accepted.
+  Inquiry date of birth is validated as an ISO date and cannot be in the future.
+- Person names in inquiry, student, teacher, and user write requests accept alphabetic
+  characters and spaces only; digits and punctuation are rejected.
+- Contact numbers in write requests and public inquiry verification headers/forms must be
+  exactly 10 ASCII digits. Optional contact numbers may be omitted, but supplied empty or
+  formatted values are rejected.
 - Searchable relationship selectors support Arrow Up/Down, Home/End, Enter, Escape, and
   pointer selection. Record lists return to the last available page when a deletion empties
   the current page; pagination controls also normalize out-of-range display values.
@@ -949,11 +966,25 @@ are also blocked while the selected class is not ready.
 
 The designated class teacher is stored on `classes.class_teacher_id`, separate from the
 teacher-to-class and teacher-to-subject teaching assignments. A teacher may be the designated
-class teacher for at most one non-deleted class. The teacher can still teach multiple
-class/subject combinations through `teacher_class_subjects`.
+class teacher for multiple class records. The teacher can also teach multiple class/subject
+combinations through `teacher_class_subjects`.
 `GET /api/v1/teachers/{teacher_id}/academic-readiness` reports whether an active teacher has
 at least one active class/subject teaching assignment; teacher creation remains available
 during setup so administrators can complete mappings afterward.
+
+Employee IDs are generated by the backend from the `teacher` business-ID sequence using the
+`RPS-TCH-` prefix; clients must not supply an employee number. Administrators may create a
+teacher record without a login, link an existing TEACHER account, or create a login by supplying
+an initial password. The account and teacher record are created in the same transaction.
+Administrators can maintain the full employment profile, while linked teachers can update their
+own contact and address details through `/api/v1/teachers/me/profile`.
+
+The teacher portal reads only students in the teacher's current class-teacher, active
+class/subject, or legacy teacher/class assignments. Teachers may edit only the limited student
+contact/name fields on those assigned records; they cannot change enrollment, class, or academic
+data. Assignment changes are visible through the teacher assignment-history endpoint and are
+derived from audit entries created after this feature was introduced; earlier assignment events
+cannot be reconstructed from the current database.
 
 `class_subjects` records curriculum offerings. A teacher's class-scoped assignment is accepted
 only when the class already offers that active subject; the composite foreign key and primary
@@ -966,6 +997,14 @@ Students inherit active mandatory subjects offered to their enrolled class throu
 Elective selections are stored per student, class, and subject; the administration-managed
 selection is exposed to the authenticated student through `/api/v1/academics/students/me/subjects`.
 The original class readiness and enrollment constraints continue to apply.
+
+The starter catalog created by `python -m scripts.seed_db` includes Nursery, LKG, UKG, and
+grades 1–12 with a basic editable curriculum. Grades 11–12 use the `science`, `commerce`, or
+`humanities` stream. Staff assign the stream during enrollment or class assignment; common
+subjects are visible to all streams, while stream-tagged subjects and electives are limited to
+the student's assigned stream. Administrators may select any offered elective within that
+stream; the application does not impose elective-combination rules. The seed operation adds
+missing catalog entries and offerings without overwriting existing administrator changes.
 
 Setup sequence:
 
@@ -991,17 +1030,25 @@ result endpoints resolve the student from the authenticated account and do not a
 caller-supplied student ID.
 
 Examinations are created as drafts with a class, date range, type, subjects, and one or more
-theory, practical, internal, or combined mark components. Scheduling is explicit. Marks are
-validated against component limits and active class membership. Publication requires all
-applicable marks, computes aggregate percentages, pass/fail status, and a grade from the
-configurable grading scale. Corrections to published marks require a reason and are audited.
-Students can read only their published results; examination setup, mark entry, publication,
-and correction remain administration-managed.
+theory, practical, internal, or combined mark components. Scheduling is explicit. Teachers can
+view scheduled examinations only when they have an active class/subject assignment, and the
+teacher portal limits each roster, mark entry request, and published result to that teacher's
+assigned subjects. Marks are validated against component limits and active class membership.
+Administrators schedule and publish examinations; publication requires all applicable marks,
+computes aggregate percentages, pass/fail status, and a grade from the configurable grading
+scale. Corrections to published marks require a reason and are audited. Students can read only
+their published results. The legacy class-assessment API remains for compatibility; examination
+marks and report results use the central academics module.
 
-The default grading bands are seeded as editable starting values, not school policy. Confirm
-and configure the grading thresholds to match the school before publishing official results.
-The existing teacher assessment workflow remains available separately for teacher-managed
-class assessments.
+The `DEFAULT` grading bands are seeded as editable starting values, not school policy. The
+academic workspace lets administrators edit a scale code's ranges and assign that scale to the
+selected class; new scale codes start from the default ranges in the UI. Each class stores its
+own scale code, and publication uses the selected class's configured scale. Confirm the
+thresholds to match school policy before publishing official results. Published results include
+both overall totals and a per-subject marks, percentage, grade, and pass/fail breakdown in the
+administrative results view and the student's portal.
+The existing teacher assessment API remains available for compatibility, but the teacher
+workspace uses the scoped central examination workflow for examination marks and results.
 
 ---
 
@@ -1035,7 +1082,7 @@ sequenceDiagram
 
 | Component | Location | Purpose |
 |----------|----------|---------|
-| Request ID + request logging middleware | `app/core/middleware.py` | Adds `X-Request-ID`, logs request received/completed/failed + duration |
+| Request ID + request logging middleware | `app/core/middleware.py` | Preserves UUID-form `X-Request-ID` values or generates a UUID; logs request received/completed + duration |
 | CORS middleware | `app/main.py` | Allowed origins configured by `CORS_ORIGINS` |
 
 ### 10.3 Global Exception Handling
@@ -1109,7 +1156,11 @@ The JSON formatter includes:
 - **endpoint name**, method, path template, request_id
 - file, line, function
 - duration_ms, status_code (for request completion logs)
-- full exception and traceback for `.exception()` calls
+- exception type and stack frames for exception logs; exception messages are omitted to avoid recording submitted data
+- action, entity type/id, actor ID, and request context for committed service operations; audit old/new values are not copied into technical logs
+
+Unmatched routes use a fixed path marker rather than the raw URL path. Failed public inquiry credential checks are logged with the action and request context only; inquiry codes and contact details are not included.
+Expected 4xx validation/business responses are not separately warning-logged; completed requests remain at `INFO`, while 5xx responses and unexpected exceptions are logged at `ERROR`.
 
 ### 11.4 Request/Response Logging
 
@@ -1117,7 +1168,9 @@ Request lifecycle events are produced by `RequestIDMiddleware`:
 
 - `request.received`
 - `request.completed`
-- `request.failed`
+
+Unexpected exceptions and database integrity failures are logged once by the global exception handlers with stack frames. Audit writes remain in the corresponding service transaction and are kept separate from technical logs and inquiry status history.
+Service-operation events are queued alongside audited state changes and emitted only after the owning transaction commits; rolled-back changes do not produce success events. Authentication failures record only the action and request context, never submitted identifiers, passwords, or tokens. Read-only calls and expected validation/conflict responses do not generate additional service warnings.
 
 ### 11.5 Audit Logging (Database)
 

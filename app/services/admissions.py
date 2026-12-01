@@ -62,9 +62,15 @@ class AdmissionService:
                 entity_type="student_admission",
                 entity_id=admission.id,
                 actor_user_id=actor_id,
+                new_values={
+                    "student_id": admission.student_id,
+                    "class_id": admission.class_id,
+                    "academic_year": admission.academic_year,
+                    "status": admission.status,
+                },
                 request=request,
             )
-            return admission
+        return admission
 
     def get_student_admission(self, student_id: int) -> StudentAdmission:
         if not self.students.get_active(student_id):
@@ -93,11 +99,19 @@ class AdmissionService:
         ):
             raise BusinessRuleException("Cannot edit approved admission except notes")
         with transaction(self.session):
+            old_values: dict[str, object] = {}
+            new_values: dict[str, object] = {}
             if payload.class_id is not None:
+                old_values["class_id"] = admission.class_id
                 admission.class_id = payload.class_id
+                new_values["class_id"] = admission.class_id
             if payload.academic_year is not None:
+                old_values["academic_year"] = admission.academic_year
                 admission.academic_year = payload.academic_year
+                new_values["academic_year"] = admission.academic_year
             if payload.notes is not None:
+                if payload.notes != admission.notes:
+                    new_values["notes_changed"] = True
                 admission.notes = payload.notes
             admission = self.repo.update(admission)
             self.audit.log(
@@ -105,9 +119,11 @@ class AdmissionService:
                 entity_type="student_admission",
                 entity_id=admission.id,
                 actor_user_id=actor_id,
+                old_values=old_values,
+                new_values=new_values,
                 request=request,
             )
-            return admission
+        return admission
 
     def approve_admission(
         self,
@@ -130,6 +146,9 @@ class AdmissionService:
             raise BusinessRuleException("Class capacity exceeded")
 
         with transaction(self.session):
+            old_status = admission.status
+            old_student_status = student.status
+            old_student_class_id = student.current_class_id
             admission.status = AdmissionStatus.APPROVED.value
             admission.approved_by = actor_id
             admission.approved_at = datetime.now(UTC)
@@ -144,9 +163,19 @@ class AdmissionService:
                 entity_type="student_admission",
                 entity_id=admission.id,
                 actor_user_id=actor_id,
+                old_values={
+                    "status": old_status,
+                    "student_status": old_student_status,
+                    "student_class_id": old_student_class_id,
+                },
+                new_values={
+                    "status": admission.status,
+                    "student_status": student.status,
+                    "student_class_id": student.current_class_id,
+                },
                 request=request,
             )
-            return admission
+        return admission
 
     def reject_admission(
         self,
@@ -159,6 +188,7 @@ class AdmissionService:
         if admission.status == AdmissionStatus.APPROVED.value:
             raise BusinessRuleException("Cannot reject approved admission")
         with transaction(self.session):
+            old_status = admission.status
             admission.status = AdmissionStatus.REJECTED.value
             admission.rejection_reason = rejection_reason
             admission = self.repo.update(admission)
@@ -167,7 +197,11 @@ class AdmissionService:
                 entity_type="student_admission",
                 entity_id=admission.id,
                 actor_user_id=actor_id,
-                new_values={"rejection_reason": rejection_reason},
+                old_values={"status": old_status},
+                new_values={
+                    "status": admission.status,
+                    "rejection_reason": rejection_reason,
+                },
                 request=request,
             )
-            return admission
+        return admission

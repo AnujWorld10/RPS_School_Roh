@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta
 from time import time_ns
 
+import pytest
+
 
 def get_unique_validation_payload(suffix=""):
     """Generate unique payload for validation tests."""
@@ -10,18 +12,86 @@ def get_unique_validation_payload(suffix=""):
         suffix = f"{time_ns() % 10_000_000:07d}"
     return {
         "first_name": "Test",
-        "last_name": f"Student{suffix}",
+        "last_name": "Student",
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": f"+9198765{suffix}",
-        "parent_mobile": f"+9191234{suffix}",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": f"test{suffix}@example.com",
         "address": "123 St",
         "last_school": "School",
         "current_class": "Grade 5",
         "admission_for_class": "Grade 6",
     }
+
+
+@pytest.mark.parametrize("parent_mobile", ["123456789", "12345678901", "+9112345678"])
+def test_inquiry_rejects_parent_mobile_unless_exactly_ten_digits(client, parent_mobile):
+    payload = get_unique_validation_payload()
+    payload["parent_mobile"] = parent_mobile
+
+    response = client.post("/api/v1/public/student/inquiry", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_inquiry_rejects_invalid_optional_student_mobile(client):
+    payload = get_unique_validation_payload()
+    payload["student_mobile"] = "987654321"
+
+    response = client.post("/api/v1/public/student/inquiry", json=payload)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("parent_mobile", ["123456789", "12345678901", "+9123456789"])
+def test_public_status_rejects_invalid_parent_mobile_header(client, parent_mobile):
+    response = client.get(
+        "/api/v1/public/student/inquiry/status/INQ202600001",
+        headers={
+            "X-Parent-Email": "parent@example.com",
+            "X-Parent-Mobile": parent_mobile,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_public_admission_rejects_invalid_parent_mobile(client):
+    response = client.post(
+        "/api/v1/public/student/admission",
+        data={
+            "inquiry_code": "INQ202600001",
+            "email": "parent@example.com",
+            "parent_mobile": "12345678901",
+            "class_id": "1",
+            "academic_year": "2026-2027",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_terminal_legacy_inquiry_blocks_duplicate_submission(client, db_session):
+    from app.models.student_inquiry import StudentInquiry
+
+    payload = get_unique_validation_payload()
+    initial = client.post("/api/v1/public/student/inquiry", json=payload)
+    assert initial.status_code == 201
+
+    inquiry = (
+        db_session.query(StudentInquiry)
+        .filter_by(inquiry_code=initial.json()["data"]["inquiry_code"])
+        .one()
+    )
+    inquiry.status = "REJECTED"
+    inquiry.duplicate_key = None
+    db_session.commit()
+
+    duplicate = client.post("/api/v1/public/student/inquiry", json=payload)
+
+    assert duplicate.status_code == 409
 
 
 def test_inquiry_with_invalid_email_format_fails(client):
@@ -32,8 +102,8 @@ def test_inquiry_with_invalid_email_format_fails(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "not-an-email",  # Invalid format
         "address": "123 St",
         "last_school": "School",
@@ -53,8 +123,8 @@ def test_inquiry_with_future_dob_fails(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": future_date,  # Tomorrow
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "future@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -85,8 +155,8 @@ def test_inquiry_with_very_long_name_succeeds(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "long@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -99,15 +169,15 @@ def test_inquiry_with_very_long_name_succeeds(client):
 
 
 def test_inquiry_with_special_characters_in_name_succeeds(client):
-    """POST /public/student/inquiry with special characters in name succeeds."""
+    """Names may contain Unicode letters and spaces."""
     payload = {
-        "first_name": "José-María",
-        "last_name": "O'Connor",
+        "first_name": "José María",
+        "last_name": "O Connor",
         "gender": "male",
         "father_name": "François",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "special@example.com",
         "address": "123 Rue St",
         "last_school": "École",
@@ -118,6 +188,24 @@ def test_inquiry_with_special_characters_in_name_succeeds(client):
     assert response.status_code == 201
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("first_name", "Aarav2"),
+        ("middle_name", "Kumar!"),
+        ("last_name", "Sharma-Khan"),
+        ("father_name", "Rohit_3"),
+    ],
+)
+def test_inquiry_rejects_name_digits_and_symbols(client, field, value):
+    payload = get_unique_validation_payload()
+    payload[field] = value
+
+    response = client.post("/api/v1/public/student/inquiry", json=payload)
+
+    assert response.status_code == 422
+
+
 def test_inquiry_with_percentage_gt_100_fails(client):
     """POST /public/student/inquiry with last_school_percentage > 100 fails."""
     payload = {
@@ -126,8 +214,8 @@ def test_inquiry_with_percentage_gt_100_fails(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "perc@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -147,8 +235,8 @@ def test_inquiry_with_negative_percentage_fails(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "negperc@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -168,8 +256,8 @@ def test_inquiry_code_prefix_is_INQ(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "code@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -185,13 +273,13 @@ def test_inquiry_code_prefix_is_INQ(client):
 def test_inquiry_code_is_unique(client):
     """POST /public/student/inquiry returns unique inquiry codes."""
     payload1 = {
-        "first_name": "Unique1",
-        "last_name": f"Student{time_ns() % 10_000_000:07d}",
+        "first_name": "Unique",
+        "last_name": "Student",
         "gender": "male",
-        "father_name": "Parent1",
+        "father_name": "Parent",
         "dob": "2015-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": f"unique1-{time_ns() % 10_000_000:07d}@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -199,13 +287,13 @@ def test_inquiry_code_is_unique(client):
         "admission_for_class": "Grade 6",
     }
     payload2 = {
-        "first_name": "Unique2",
-        "last_name": f"Student{time_ns() % 10_000_000:07d}",
+        "first_name": "Second",
+        "last_name": "Student",
         "gender": "female",
-        "father_name": "Parent2",
+        "father_name": "Guardian",
         "dob": "2015-02-01",
-        "student_mobile": "+919876543211",
-        "parent_mobile": "+919123456788",
+        "student_mobile": "9876543211",
+        "parent_mobile": "9123456788",
         "email": f"unique2-{time_ns() % 10_000_000:07d}@example.com",
         "address": "456 Ave",
         "last_school": "School",
@@ -225,7 +313,7 @@ def test_status_check_with_invalid_inquiry_code_returns_404(client):
         "/api/v1/public/student/inquiry/status/INVALID",
         headers={
             "X-Parent-Email": "nobody@example.com",
-            "X-Parent-Mobile": "+910000000000",
+            "X-Parent-Mobile": "0000000000",
         },
     )
     assert response.status_code == 401
@@ -237,12 +325,12 @@ def test_status_check_inquiry_code_is_case_insensitive(client):
     suffix = f"{time_ns() % 10_000_000:07d}"
     payload = {
         "first_name": "Case",
-        "last_name": f"Test{suffix}",
+        "last_name": "Test",
         "gender": "male",
-        "father_name": f"Parent{suffix}",
+        "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": f"+9198765{suffix}",
-        "parent_mobile": f"+9191234{suffix}",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": f"case{suffix}@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -274,8 +362,8 @@ def test_inquiry_with_invalid_gender_fails(client):
         "gender": "unknown",  # Invalid
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "gender@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -294,8 +382,8 @@ def test_inquiry_with_empty_string_for_required_field_fails(client):
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "empty@example.com",
         "address": "123 St",
         "last_school": "School",
@@ -315,8 +403,8 @@ def test_inquiry_update_to_locked_status_fails(client, db_session, auth_headers)
         "gender": "male",
         "father_name": "Parent",
         "dob": "2016-01-01",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919123456789",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "locked@example.com",
         "address": "123 St",
         "last_school": "School",

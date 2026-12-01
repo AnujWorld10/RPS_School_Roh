@@ -244,6 +244,50 @@ describe('public parent admission portal', () => {
     expect(fetchEvents).toHaveBeenCalledOnce()
   })
 
+  it('requires exactly ten digits for a new inquiry parent mobile number', async () => {
+    const user = userEvent.setup()
+    const createInquiry = vi.spyOn(admissionsApi.public, 'createInquiry').mockResolvedValue({
+      inquiry_code: 'INQ202600010',
+      status: 'PENDING',
+      message: 'Inquiry submitted successfully.',
+    })
+    renderPortal('/apply')
+
+    await screen.findByRole('heading', { name: 'Start an admission inquiry' })
+    await user.type(screen.getByLabelText(/Student first name/), 'Taylor')
+    await user.type(screen.getByLabelText(/Student last name/), 'Example')
+    await user.selectOptions(screen.getByLabelText(/Gender/), 'female')
+    await user.type(screen.getByLabelText(/Parent or guardian name/), 'Morgan Example')
+    fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '2016-03-12' } })
+    await user.type(screen.getByLabelText(/Parent mobile/), '987654321')
+    await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
+    await user.type(screen.getByLabelText(/Residential address/), '12 North School Road')
+    await user.type(screen.getByLabelText(/Last school attended/), 'Example Primary')
+    await user.type(screen.getByLabelText(/Current class or grade/), 'Grade 4')
+    await user.type(screen.getByLabelText(/Requested class or grade/), 'Grade 5')
+    await user.click(screen.getByRole('button', { name: 'Submit inquiry' }))
+
+    expect(await screen.findByText('Enter a 10-digit parent mobile number.')).toBeInTheDocument()
+    expect(createInquiry).not.toHaveBeenCalled()
+  })
+
+  it.each(['Taylor2', 'Taylor-Example'])('rejects invalid person names such as %s', async (name) => {
+    const user = userEvent.setup()
+    const createInquiry = vi.spyOn(admissionsApi.public, 'createInquiry').mockResolvedValue({
+      inquiry_code: 'INQ202600010',
+      status: 'PENDING',
+      message: 'Inquiry submitted successfully.',
+    })
+    renderPortal('/apply')
+
+    await screen.findByRole('heading', { name: 'Start an admission inquiry' })
+    await user.type(screen.getByLabelText(/Student first name/), name)
+    await user.click(screen.getByRole('button', { name: 'Submit inquiry' }))
+
+    expect(await screen.findByText('Use letters and spaces only.')).toBeInTheDocument()
+    expect(createInquiry).not.toHaveBeenCalled()
+  })
+
   it('replaces the inquiry form with a confirmation and lets the user start a new inquiry', async () => {
     const user = userEvent.setup()
     const createInquiry = vi.spyOn(admissionsApi.public, 'createInquiry').mockResolvedValue({
@@ -260,8 +304,8 @@ describe('public parent admission portal', () => {
     await user.selectOptions(screen.getByLabelText(/Gender/), 'female')
     await user.type(screen.getByLabelText(/Parent or guardian name/), 'Morgan Example')
     fireEvent.change(screen.getByLabelText(/Date of birth/), { target: { value: '2016-03-12' } })
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
-    await user.type(screen.getByLabelText(/Student mobile/), '+15555550113')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
+    await user.type(screen.getByLabelText(/Student mobile/), '9876543211')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
     await user.type(screen.getByLabelText(/Residential address/), '12 North School Road')
     await user.type(screen.getByLabelText(/Last school attended/), 'Example Primary')
@@ -278,8 +322,9 @@ describe('public parent admission portal', () => {
     expect(createInquiry).toHaveBeenCalledWith(expect.objectContaining({
       first_name: 'Taylor',
       last_name: 'Example',
+      date_of_birth: '2016-03-12',
       email: 'parent@example.com',
-      parent_mobile: '+15555550112',
+      parent_mobile: '9876543210',
       admission_for_class: 'Grade 5',
     }))
 
@@ -291,22 +336,49 @@ describe('public parent admission portal', () => {
 
   it('checks status using the inquiry code and parent verification details', async () => {
     const user = userEvent.setup()
-    const getStatus = vi.spyOn(admissionsApi.public, 'getInquiryStatus').mockResolvedValue(publicStatus)
+    const refreshedStatus: PublicInquiryStatus = {
+      ...publicStatus,
+      status_timeline: [{
+        id: 1,
+        from_status: 'PROCESSING',
+        to_status: 'INTERVIEW_SCHEDULED',
+        change_reason: 'Interview scheduled',
+        created_at: '2026-11-06T09:00:00Z',
+      }],
+      latest_interview: {
+        schedule_date: '2026-11-06',
+        schedule_time: '21:30:00',
+        location: 'RPS school, building no2',
+        mode: 'ONLINE',
+        result: 'SCHEDULED',
+      },
+    }
+    const getStatus = vi.spyOn(admissionsApi.public, 'getInquiryStatus')
+      .mockResolvedValueOnce(publicStatus)
+      .mockResolvedValueOnce(refreshedStatus)
     renderPortal('/application/status')
 
     expect(await screen.findByRole('heading', { name: 'Check inquiry status' })).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Inquiry code/), 'INQ202600010')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.click(screen.getByRole('button', { name: 'Check status' }))
 
     expect(getStatus).toHaveBeenCalled()
     expect(await screen.findByText('Inquiry INQ202600010')).toBeInTheDocument()
-    expect(getStatus).toHaveBeenCalledWith('INQ202600010', 'parent@example.com', '+15555550112')
+    expect(getStatus).toHaveBeenCalledWith('INQ202600010', 'parent@example.com', '9876543210')
     expect(screen.getByRole('link', { name: 'Continue to admission application' })).toHaveAttribute('href', '/application/submit')
+    expect(screen.getByRole('heading', { name: 'Need more information or have a question?' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '+91 8967558216' })).toHaveAttribute('href', 'tel:+918967558216')
+    expect(screen.getByRole('link', { name: 'rpsschoolroh@gmail.com' })).toHaveAttribute('href', 'mailto:rpsschoolroh@gmail.com')
+
+    await user.click(screen.getByRole('button', { name: 'Refresh inquiry history' }))
+    expect(await screen.findByText(/Friday, 2026-11-06 at 9:30 PM/)).toBeInTheDocument()
+    expect(screen.getByText('RPS school, building no2 · Result: SCHEDULED')).toBeInTheDocument()
+    expect(getStatus).toHaveBeenCalledTimes(2)
   })
 
-  it('shows the enrolled student ID and downloads a credential-verified admission letter', async () => {
+  it('shows the enrolled student ID and provides credential-verified admission letter viewing and download', async () => {
     const user = userEvent.setup()
     const enrolledStatus: PublicInquiryStatus = {
       ...publicStatus,
@@ -329,22 +401,28 @@ describe('public parent admission portal', () => {
     const downloadLetter = vi.spyOn(admissionsApi.public, 'downloadAdmissionLetter')
       .mockResolvedValue(new Blob(['%PDF']))
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:admission-letter')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
     renderPortal('/application/status')
 
     await user.type(await screen.findByLabelText(/Inquiry code/), 'INQ202600010')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.click(screen.getByRole('button', { name: 'Check status' }))
 
     expect(await screen.findByText('RPS00001')).toBeInTheDocument()
     expect(screen.getByText(/Taylor Example has been admitted to Grade 5/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'View / print admission letter' }))
+    expect(await screen.findByTitle('Admission letter PDF preview')).toHaveAttribute('src', 'blob:admission-letter')
+    expect(screen.getByRole('link', { name: 'Open PDF in a new tab to print' })).toHaveAttribute('href', 'blob:admission-letter')
+    expect(downloadLetter).toHaveBeenCalledWith(
+      'INQ202600010',
+      'parent@example.com',
+      '9876543210',
+    )
     await user.click(screen.getByRole('button', { name: 'Download admission letter (PDF)' }))
     await waitFor(() => {
-      expect(downloadLetter).toHaveBeenCalledWith(
-        'INQ202600010',
-        'parent@example.com',
-        '+15555550112',
-      )
+      expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled()
     })
   })
 
@@ -356,7 +434,7 @@ describe('public parent admission portal', () => {
     expect(await screen.findByRole('heading', { name: 'Update inquiry details' })).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Inquiry code/), 'INQ202600010')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.type(screen.getByLabelText(/Student first name/), 'Taylor')
     await user.click(screen.getByRole('button', { name: 'Update inquiry' }))
 
@@ -372,7 +450,7 @@ describe('public parent admission portal', () => {
     expect(updateInquiry).toHaveBeenCalledWith(expect.objectContaining({
       inquiry_code: 'INQ202600010',
       email: 'parent@example.com',
-      parent_mobile: '+15555550112',
+      parent_mobile: '9876543210',
       first_name: 'Taylor',
     }))
 
@@ -404,7 +482,7 @@ describe('public parent admission portal', () => {
     expect(await screen.findByRole('heading', { name: 'Submit admission application' })).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Inquiry code/), 'INQ202600010')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.click(screen.getByRole('button', { name: 'Verify inquiry' }))
 
     expect(await screen.findByText(/Current status: INTERVIEW_PASS/)).toBeInTheDocument()
@@ -433,18 +511,40 @@ describe('public parent admission portal', () => {
     expect(submitAdmission).toHaveBeenCalledWith(expect.objectContaining({
       inquiry_code: 'INQ202600010',
       email: 'parent@example.com',
-      parent_mobile: '+15555550112',
+      parent_mobile: '9876543210',
       class_id: 7,
       academic_year: '2026-2027',
     }))
     expect(submitAdmission.mock.calls[0][0]).not.toHaveProperty('section')
-    expect(getInquiryStatus).toHaveBeenCalledWith('INQ202600010', 'parent@example.com', '+15555550112')
+    expect(getInquiryStatus).toHaveBeenCalledWith('INQ202600010', 'parent@example.com', '9876543210')
     expect(uploadDocument).toHaveBeenCalledTimes(4)
     expect(uploadDocument.mock.calls.map((call) => call[1]))
       .not.toContain('migration_certificate')
     expect(uploadDocument.mock.calls.map((call) => call[1]))
       .not.toContain('character_certificate')
     expect(listAdmissionClasses).toHaveBeenCalled()
+  })
+
+  it('matches a numeric requested grade to the school class catalog', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(admissionsApi.public, 'getInquiryStatus').mockResolvedValue({
+      ...publicStatus,
+      admission_for_class: '9',
+    })
+    vi.spyOn(admissionsApi.public, 'listAdmissionClasses').mockResolvedValue([
+      { id: 9, name: '9th Grade', section: 'A', academic_year: '2026-2027' },
+    ])
+    renderPortal('/application/submit')
+
+    await user.type(await screen.findByLabelText(/Inquiry code/), 'INQ202600010')
+    await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
+    await user.click(screen.getByRole('button', { name: 'Verify inquiry' }))
+
+    const assignment = await screen.findByRole('region', { name: 'Admission class assignment' })
+    expect(assignment).toHaveTextContent(/Class\s*9/)
+    expect(screen.queryByRole('heading', { name: 'Available classes could not be loaded' }))
+      .not.toBeInTheDocument()
   })
 
   it('prevents a second application and shows the review message with administration contacts', async () => {
@@ -465,7 +565,7 @@ describe('public parent admission portal', () => {
 
     await user.type(await screen.findByLabelText(/Inquiry code/), 'INQ202600010')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.click(screen.getByRole('button', { name: 'Verify inquiry' }))
 
     expect(await screen.findByText('Your admission application is under review')).toBeInTheDocument()
@@ -488,7 +588,7 @@ describe('public parent admission portal', () => {
 
     await user.type(await screen.findByLabelText(/Inquiry code/), 'INQ202600010')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.click(screen.getByRole('button', { name: 'Verify inquiry' }))
 
     expect(await screen.findByText('Admission application is not ready yet')).toBeInTheDocument()

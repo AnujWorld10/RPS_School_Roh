@@ -83,7 +83,7 @@ def refresh_token(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
 ):
-    data = AuthService(db).refresh(payload.refresh_token)
+    data = AuthService(db).refresh(payload.refresh_token, request)
     return success_response("Token refreshed successfully", data, request)
 
 

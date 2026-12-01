@@ -1,6 +1,6 @@
 # Database Schema Reference
 
-> Generated from the configured database on 2026-10-20. Applied Alembic revision: `009_reconcile_orm_schema`. This document lists actual database columns and constraints observed by SQLAlchemy's read-only schema inspector.
+> Generated from the configured database on 2026-11-14. Applied Alembic revision: `018_teacher_profiles_assignments`. This document lists actual database columns and constraints observed by SQLAlchemy's read-only schema inspector.
 
 ## How to read this reference
 
@@ -20,13 +20,10 @@ The following differences were detected between this database snapshot and the r
 
 | Table | Live database only | ORM model only |
 |---|---|---|
-| `class_subjects` | — | `class_id`, `subject_id` |
-| `classes` | — | `class_teacher_id` |
 | `roles` | `created_at`, `updated_at` | — |
-| `students` | `address`, `enrollment_number`, `parent_name`, `parent_phone`, `user_id` | `email`, `phone` |
-| `subjects` | `created_at`, `description`, `updated_at` | — |
-| `teacher_class_subjects` | — | `class_id`, `subject_id`, `teacher_id` |
-| `teachers` | `deleted_at`, `department`, `employee_id`, `is_active`, `qualification`, `specialization` | — |
+| `students` | `address`, `enrollment_number`, `parent_name`, `parent_phone` | — |
+| `subjects` | `created_at`, `updated_at` | — |
+| `teachers` | `deleted_at`, `employee_id`, `is_active`, `specialization` | — |
 
 ## `admission_documents`
 
@@ -36,14 +33,14 @@ Uploaded files and review state for an admission.
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `admission_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `inquiry_admissions.id`; ON DELETE CASCADE; UNIQUE with `document_type` | No field-specific API rule recorded in this schema catalog. | Admission application that owns this uploaded document. (Model/field-name documentation) |
-| `document_type` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `admission_id` | No field-specific API rule recorded in this schema catalog. | Category of document uploaded for an admission. (Model/field-name documentation) |
-| `file_name` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Original name of an uploaded document. (Model/field-name documentation) |
-| `file_path` | `VARCHAR(500) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Storage path recorded for an uploaded document. (Model/field-name documentation) |
-| `mime_type` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | MIME type recorded for an uploaded document, when available. (Model/field-name documentation) |
-| `verification_status` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Review state of an uploaded document: pending, verified, or rejected. (Model/field-name documentation) |
+| `document_type` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `admission_id` | No field-specific API rule recorded in this schema catalog. | Category of document uploaded for an admission. (Model/field-name documentation) |
+| `file_name` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Original name of an uploaded document. (Model/field-name documentation) |
+| `file_path` | `VARCHAR(500) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Storage path recorded for an uploaded document. (Model/field-name documentation) |
+| `mime_type` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | MIME type recorded for an uploaded document, when available. (Model/field-name documentation) |
+| `verification_status` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Review state of an uploaded document: pending, verified, or rejected. (Model/field-name documentation) |
 | `verified_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | User who verified or rejected the uploaded document. (Model/field-name documentation) |
 | `verified_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time an uploaded document was verified or rejected. (Model/field-name documentation) |
-| `rejection_reason` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
+| `rejection_reason` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
 
@@ -52,13 +49,164 @@ Uploaded files and review state for an admission.
 - UNIQUE (`admission_id`, `document_type`)
 - INDEX `verified_by` (`verified_by`)
 
+## `admission_fee_components`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `structure_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `admission_fee_structures.id`; ON DELETE CASCADE; UNIQUE with `fee_name`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `admission_fee_components` model and service before changing this field. (Not declared) |
+| `fee_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `structure_id` | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `admission_fee_components` model and service before changing this field. (Not declared) |
+| `amount` | `DECIMAL(10, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `admission_fee_components` model and service before changing this field. (Not declared) |
+| `is_refundable` | `TINYINT` | NOT NULL | `'0'`; Database default: `'0'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `admission_fee_components` model and service before changing this field. (Not declared) |
+| `is_optional` | `TINYINT` | NOT NULL | `'0'`; Database default: `'0'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `admission_fee_components` model and service before changing this field. (Not declared) |
+| `description` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`structure_id`, `fee_name`)
+- CHECK `(`amount` >= 0)`
+- INDEX `ix_admission_fee_components_structure_id` (`structure_id`)
+
+## `admission_fee_structures`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `class_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; ON DELETE RESTRICT; UNIQUE with `academic_year`; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `structure_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `admission_fee_structures` model and service before changing this field. (Not declared) |
+| `description` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`academic_year`, `class_id`)
+- INDEX `ix_admission_fee_structures_academic_year` (`academic_year`)
+- INDEX `ix_admission_fee_structures_class_id` (`class_id`)
+
 ## `alembic_version`
 
 Alembic's internal record of the applied migration revision.
 
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
-| `version_num` | `VARCHAR(32) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Alembic updates this value when migrations run. | PK | No field-specific API rule recorded in this schema catalog. | Current Alembic migration revision identifier. (Model/field-name documentation) |
+| `version_num` | `VARCHAR(32) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Alembic updates this value when migrations run. | PK | No field-specific API rule recorded in this schema catalog. | Current Alembic migration revision identifier. (Model/field-name documentation) |
+
+## `assessment_results`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `assessment_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `assessments.id`; ON DELETE CASCADE; UNIQUE with `student_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessment_results` model and service before changing this field. (Not declared) |
+| `student_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; ON DELETE CASCADE; UNIQUE with `assessment_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
+| `score` | `DECIMAL(8, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessment_results` model and service before changing this field. (Not declared) |
+| `result_status` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'present'`; Database default: `'present'`. | — | No field-specific API rule recorded in this schema catalog. | Whether the student passed or failed the examination subject. (Model/field-name documentation) |
+| `remarks` | `VARCHAR(500) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional notes about attendance, scheduling, or interview outcome. (Model/field-name documentation) |
+| `entered_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessment_results` model and service before changing this field. (Not declared) |
+| `updated_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessment_results` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`assessment_id`, `student_id`)
+- CHECK `((`score` is null) or (`score` >= 0))`
+- CHECK `(`result_status` in (_utf8mb4'present',_utf8mb4'absent'))`
+- INDEX `entered_by` (`entered_by`)
+- INDEX `ix_assessment_results_assessment_id` (`assessment_id`)
+- INDEX `ix_assessment_results_student_id` (`student_id`)
+- INDEX `updated_by` (`updated_by`)
+
+## `assessments`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `name` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `assessments`. (Model/field-name documentation) |
+| `assessment_type` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessments` model and service before changing this field. (Not declared) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `teacher_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related teacher record. (Model/field-name documentation) |
+| `assessment_date` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessments` model and service before changing this field. (Not declared) |
+| `max_score` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessments` model and service before changing this field. (Not declared) |
+| `is_published` | `TINYINT` | NOT NULL | `'0'`; Database default: `'0'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessments` model and service before changing this field. (Not declared) |
+| `created_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessments` model and service before changing this field. (Not declared) |
+| `updated_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assessments` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- CHECK `(`max_score` > 0)`
+- CHECK `(`assessment_type` in (_utf8mb4'unit_test',_utf8mb4'periodic_test',_utf8mb4'mid_term',_utf8mb4'final_exam',_utf8mb4'assignment',_utf8mb4'quiz',_utf8mb4'practical',_utf8mb4'oral'))`
+- INDEX `created_by` (`created_by`)
+- INDEX `fk_assessments_class_subject` (`class_id`, `subject_id`)
+- INDEX `fk_assessments_teacher_class_subject` (`teacher_id`, `class_id`, `subject_id`)
+- INDEX `ix_assessments_class_id` (`class_id`)
+- INDEX `ix_assessments_teacher_id` (`teacher_id`)
+- INDEX `updated_by` (`updated_by`)
+
+## `assignment_attachments`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `assignment_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `assignments.id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignment_attachments` model and service before changing this field. (Not declared) |
+| `file_name` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Original name of an uploaded document. (Model/field-name documentation) |
+| `file_path` | `VARCHAR(500) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Storage path recorded for an uploaded document. (Model/field-name documentation) |
+| `content_type` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignment_attachments` model and service before changing this field. (Not declared) |
+| `uploaded_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignment_attachments` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`file_path`)
+- INDEX `ix_assignment_attachments_assignment_id` (`assignment_id`)
+- INDEX `uploaded_by` (`uploaded_by`)
+
+## `assignments`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `title` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `details` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `assigned_teacher_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `assigned_date` | `DATE` | NOT NULL | `(curdate())`; Database default: `(curdate())`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `due_date` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `status` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'draft'`; Database default: `'draft'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `assignments`. (Model/field-name documentation) |
+| `created_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `updated_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `assignments` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- CHECK `(`status` in (_utf8mb4'draft',_utf8mb4'published',_utf8mb4'closed'))`
+- INDEX `created_by` (`created_by`)
+- INDEX `fk_assignments_class_subject` (`class_id`, `subject_id`)
+- INDEX `fk_assignments_teacher_class_subject` (`assigned_teacher_id`, `class_id`, `subject_id`)
+- INDEX `ix_assignments_assigned_teacher_id` (`assigned_teacher_id`)
+- INDEX `ix_assignments_class_id` (`class_id`)
+- INDEX `updated_by` (`updated_by`)
 
 ## `audit_logs`
 
@@ -68,14 +216,14 @@ Audit trail for security-sensitive or business-changing actions.
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `actor_user_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | User account that performed the audited action, when available. (Model/field-name documentation) |
-| `action` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Audit action or permission action name. (Model/field-name documentation) |
-| `entity_type` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Kind of entity affected by an audited action. (Model/field-name documentation) |
+| `action` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Audit action or permission action name. (Model/field-name documentation) |
+| `entity_type` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Kind of entity affected by an audited action. (Model/field-name documentation) |
 | `entity_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Identifier of the affected entity, when available. (Model/field-name documentation) |
 | `old_values` | `JSON` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | JSON snapshot of relevant values before an audited change. (Model/field-name documentation) |
 | `new_values` | `JSON` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | JSON snapshot of relevant values after an audited change. (Model/field-name documentation) |
-| `request_id` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Request correlation identifier used to connect logs and responses. (Model/field-name documentation) |
-| `ip_address` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Client IP address captured for an audited request, when available. (Model/field-name documentation) |
-| `user_agent` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Client user-agent string captured for an audited request, when available. (Model/field-name documentation) |
+| `request_id` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Request correlation identifier used to connect logs and responses. (Model/field-name documentation) |
+| `ip_address` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Client IP address captured for an audited request, when available. (Model/field-name documentation) |
+| `user_agent` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Client user-agent string captured for an audited request, when available. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 
 **Table constraints and indexes**
@@ -84,6 +232,32 @@ Audit trail for security-sensitive or business-changing actions.
 - INDEX `ix_audit_logs_entity_id` (`entity_id`)
 - INDEX `ix_audit_logs_entity_type` (`entity_type`)
 
+## `business_id_sequences`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `sequence_name` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | PK | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `business_id_sequences` model and service before changing this field. (Not declared) |
+| `last_value` | `INTEGER` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `business_id_sequences` model and service before changing this field. (Not declared) |
+
+## `class_subjects`
+
+Subjects offered to each class.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | PK; FK → `classes.id`; ON DELETE CASCADE | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | PK; FK → `subjects.id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `subject_type` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'mandatory'`; Database default: `'mandatory'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `class_subjects` model and service before changing this field. (Not declared) |
+| `stream` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student's academic stream or the stream required by a subject offering. (Model/field-name documentation) |
+| `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- CHECK `(`subject_type` in (_utf8mb4'mandatory',_utf8mb4'elective',_utf8mb4'optional'))`
+- INDEX `fk_class_subjects_subject` (`subject_id`)
+
 ## `classes`
 
 Class/grade offerings for an academic year.
@@ -91,22 +265,150 @@ Class/grade offerings for an academic year.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `section`, `academic_year` | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `classes`. (Model/field-name documentation) |
-| `section` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `name`, `academic_year` | No field-specific API rule recorded in this schema catalog. | Class section associated with an offering or admission. (Model/field-name documentation) |
-| `academic_year` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `name`, `section`; INDEX | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `section`, `academic_year` | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `classes`. (Model/field-name documentation) |
+| `section` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `name`, `academic_year` | No field-specific API rule recorded in this schema catalog. | Class section associated with an offering or admission. (Model/field-name documentation) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `name`, `section`; INDEX | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
 | `capacity` | `INTEGER` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Maximum number of students for the class. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'active'`; Database default: `'active'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `classes`. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'active'`; Database default: `'active'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `classes`. (Model/field-name documentation) |
 | `deleted_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time the record was soft-deleted, if deleted. (Model/field-name documentation) |
 | `deleted_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Identifier of the actor recorded for soft deletion, when populated. (Model/field-name documentation) |
 | `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+| `class_teacher_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teachers.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | Teacher designated for this class record; one teacher may serve multiple classes. (Model/field-name documentation) |
+| `grading_scale_code` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'DEFAULT'`; Database default: `'DEFAULT'`. | — | No field-specific API rule recorded in this schema catalog. | Grading scale assigned to the class; defaults to DEFAULT. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
 - UNIQUE (`name`, `section`, `academic_year`)
 - CHECK `(`status` in (_utf8mb4'active',_utf8mb4'inactive'))`
 - INDEX `ix_classes_academic_year` (`academic_year`)
+- INDEX `ix_classes_class_teacher_id` (`class_teacher_id`)
+
+## `examination_components`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `examination_subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `examination_subjects.id`; ON DELETE CASCADE; UNIQUE with `name`; INDEX | No field-specific API rule recorded in this schema catalog. | Examination subject whose marks produced this result. (Model/field-name documentation) |
+| `name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `examination_subject_id` | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `examination_components`. (Model/field-name documentation) |
+| `component_type` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_components` model and service before changing this field. (Not declared) |
+| `max_marks` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Maximum marks available for the examination subject. (Model/field-name documentation) |
+| `passing_marks` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_components` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`examination_subject_id`, `name`)
+- CHECK `(`max_marks` > 0)`
+- CHECK `((`passing_marks` >= 0) and (`passing_marks` <= `max_marks`))`
+- CHECK `(`component_type` in (_utf8mb4'theory',_utf8mb4'practical',_utf8mb4'internal',_utf8mb4'combined'))`
+- INDEX `ix_examination_components_examination_subject_id` (`examination_subject_id`)
+
+## `examination_results`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `examination_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `examinations.id`; ON DELETE CASCADE; UNIQUE with `student_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_results` model and service before changing this field. (Not declared) |
+| `student_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; ON DELETE CASCADE; UNIQUE with `examination_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
+| `total_max_marks` | `DECIMAL(10, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_results` model and service before changing this field. (Not declared) |
+| `total_obtained_marks` | `DECIMAL(10, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_results` model and service before changing this field. (Not declared) |
+| `percentage` | `DECIMAL(5, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Subject marks expressed as a percentage of maximum marks. (Model/field-name documentation) |
+| `grade` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Grade assigned from the student's subject percentage using the class scale. (Model/field-name documentation) |
+| `result_status` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Whether the student passed or failed the examination subject. (Model/field-name documentation) |
+| `calculated_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_results` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`examination_id`, `student_id`)
+- CHECK `(`result_status` in (_utf8mb4'PASS',_utf8mb4'FAIL'))`
+- INDEX `ix_examination_results_examination_id` (`examination_id`)
+- INDEX `ix_examination_results_student_id` (`student_id`)
+
+## `examination_subjects`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `examination_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `examinations.id`; ON DELETE CASCADE; UNIQUE with `subject_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_subjects` model and service before changing this field. (Not declared) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; UNIQUE with `examination_id`; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `teacher_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teachers.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | Related teacher record. (Model/field-name documentation) |
+| `max_marks` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Maximum marks available for the examination subject. (Model/field-name documentation) |
+| `passing_marks` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examination_subjects` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`examination_id`, `subject_id`)
+- CHECK `(`max_marks` > 0)`
+- CHECK `((`passing_marks` >= 0) and (`passing_marks` <= `max_marks`))`
+- INDEX `fk_examination_subject_offering` (`class_id`, `subject_id`)
+- INDEX `ix_examination_subjects_class_id` (`class_id`)
+- INDEX `ix_examination_subjects_examination_id` (`examination_id`)
+- INDEX `ix_examination_subjects_subject_id` (`subject_id`)
+- INDEX `teacher_id` (`teacher_id`)
+
+## `examinations`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `name` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `class_id` | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `examinations`. (Model/field-name documentation) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; ON DELETE RESTRICT; UNIQUE with `name`; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `examination_type` | `VARCHAR(40) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examinations` model and service before changing this field. (Not declared) |
+| `start_date` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examinations` model and service before changing this field. (Not declared) |
+| `end_date` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examinations` model and service before changing this field. (Not declared) |
+| `status` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `examinations`. (Model/field-name documentation) |
+| `description` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `created_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examinations` model and service before changing this field. (Not declared) |
+| `updated_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `examinations` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`class_id`, `name`)
+- CHECK `(`start_date` <= `end_date`)`
+- CHECK `(`status` in (_utf8mb4'draft',_utf8mb4'scheduled',_utf8mb4'published',_utf8mb4'locked'))`
+- CHECK `(`examination_type` in (_utf8mb4'unit_test',_utf8mb4'periodic_test',_utf8mb4'term',_utf8mb4'mid_term',_utf8mb4'final_exam',_utf8mb4'practical',_utf8mb4'oral'))`
+- INDEX `created_by` (`created_by`)
+- INDEX `ix_examinations_class_id` (`class_id`)
+- INDEX `updated_by` (`updated_by`)
+
+## `grading_rules`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `scale_code` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `grade`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `grading_rules` model and service before changing this field. (Not declared) |
+| `grade` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `scale_code` | No field-specific API rule recorded in this schema catalog. | Grade assigned from the student's subject percentage using the class scale. (Model/field-name documentation) |
+| `minimum_percentage` | `DECIMAL(5, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `grading_rules` model and service before changing this field. (Not declared) |
+| `maximum_percentage` | `DECIMAL(5, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `grading_rules` model and service before changing this field. (Not declared) |
+| `description` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`scale_code`, `grade`)
+- CHECK `((`minimum_percentage` >= 0) and (`maximum_percentage` <= 100) and (`minimum_percentage` <= `maximum_percentage`))`
+- INDEX `ix_grading_rules_scale_code` (`scale_code`)
 
 ## `inquiry_admissions`
 
@@ -115,25 +417,32 @@ Formal admission applications linked to inquiries.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `admission_code` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Application generates the business code on admission creation. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Human-readable admission application identifier. (Model/field-name documentation) |
+| `admission_code` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Application generates the business code on admission creation. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Human-readable admission application identifier. (Model/field-name documentation) |
 | `inquiry_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `student_inquiries.id`; ON DELETE CASCADE; UNIQUE | No field-specific API rule recorded in this schema catalog. | Related student inquiry record. (Model/field-name documentation) |
 | `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; ON DELETE RESTRICT; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
-| `section` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Class section associated with an offering or admission. (Model/field-name documentation) |
-| `academic_year` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `inquiry_admissions`. (Model/field-name documentation) |
-| `permanent_address` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Applicant's permanent residential address, when provided. (Model/field-name documentation) |
-| `temporary_address` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional current address when different from permanent address. (Model/field-name documentation) |
-| `nationality` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional applicant nationality. (Model/field-name documentation) |
-| `disability` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional disability/support information provided for admission. (Model/field-name documentation) |
-| `blood_group` | `VARCHAR(10) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Applicant blood group, when provided. (Model/field-name documentation) |
-| `reason_for_school_change` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Applicant-provided reason for changing schools. (Model/field-name documentation) |
-| `rejection_reason` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
-| `notes` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Additional staff or admission notes. (Model/field-name documentation) |
+| `section` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Class section associated with an offering or admission. (Model/field-name documentation) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `inquiry_admissions`. (Model/field-name documentation) |
+| `permanent_address` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Applicant's permanent residential address, when provided. (Model/field-name documentation) |
+| `temporary_address` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional current address when different from permanent address. (Model/field-name documentation) |
+| `nationality` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional applicant nationality. (Model/field-name documentation) |
+| `disability` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional disability/support information provided for admission. (Model/field-name documentation) |
+| `blood_group` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Applicant blood group, when provided. (Model/field-name documentation) |
+| `reason_for_school_change` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Applicant-provided reason for changing schools. (Model/field-name documentation) |
+| `rejection_reason` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
+| `notes` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Additional staff or admission notes. (Model/field-name documentation) |
 | `student_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; ON DELETE SET NULL; UNIQUE | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
 | `approved_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | User who approved the admission, when applicable. (Model/field-name documentation) |
 | `approved_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time the admission was approved, when approved. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+| `student_aadhaar_encrypted` | `VARCHAR(512) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `inquiry_admissions` model and service before changing this field. (Not declared) |
+| `student_aadhaar_last4` | `VARCHAR(4) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `inquiry_admissions` model and service before changing this field. (Not declared) |
+| `parent_aadhaar_encrypted` | `VARCHAR(512) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `inquiry_admissions` model and service before changing this field. (Not declared) |
+| `parent_aadhaar_last4` | `VARCHAR(4) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `inquiry_admissions` model and service before changing this field. (Not declared) |
+| `last_school_marks` | `DECIMAL(8, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `inquiry_admissions` model and service before changing this field. (Not declared) |
+| `last_school_percentage` | `DECIMAL(5, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional percentage/grade recorded from the previous school. (Model/field-name documentation) |
+| `last_school_id_or_roll_number` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `inquiry_admissions` model and service before changing this field. (Not declared) |
 
 **Table constraints and indexes**
 
@@ -151,10 +460,10 @@ Append-only history of inquiry status transitions.
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | History row PK (Database comment) |
 | `inquiry_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `student_inquiries.id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | FK to student_inquiries.id (Database comment) |
-| `from_status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Previous status (Database comment) |
-| `to_status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | New status (Database comment) |
+| `from_status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Previous status (Database comment) |
+| `to_status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | New status (Database comment) |
 | `changed_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | Staff user id if applicable (Database comment) |
-| `change_reason` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason or note for transition (Database comment) |
+| `change_reason` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason or note for transition (Database comment) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | When transition occurred (Database comment) |
 
 **Table constraints and indexes**
@@ -172,11 +481,11 @@ Scheduled interviews/tests and their results.
 | `inquiry_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `student_inquiries.id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | Related student inquiry record. (Model/field-name documentation) |
 | `schedule_date` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Calendar date scheduled for an interview. (Model/field-name documentation) |
 | `schedule_time` | `TIME` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Local time scheduled for an interview. (Model/field-name documentation) |
-| `location` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Interview location or meeting details. (Model/field-name documentation) |
-| `mode` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Interview mode, such as online or offline. (Model/field-name documentation) |
+| `location` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Interview location or meeting details. (Model/field-name documentation) |
+| `mode` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Interview mode, such as online or offline. (Model/field-name documentation) |
 | `interviewer_teacher_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teachers.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | Optional teacher assigned to conduct the interview. (Model/field-name documentation) |
-| `remarks` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional notes about attendance, scheduling, or interview outcome. (Model/field-name documentation) |
-| `result` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Interview outcome or result value, depending on the table. Table context: `interview_schedules`. (Model/field-name documentation) |
+| `remarks` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional notes about attendance, scheduling, or interview outcome. (Model/field-name documentation) |
+| `result` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Interview outcome or result value, depending on the table. Table context: `interview_schedules`. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
 
@@ -185,6 +494,49 @@ Scheduled interviews/tests and their results.
 - INDEX `interviewer_teacher_id` (`interviewer_teacher_id`)
 - INDEX `ix_interview_schedules_inquiry_id` (`inquiry_id`)
 
+## `monthly_fee_components`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `structure_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `monthly_fee_structures.id`; ON DELETE CASCADE; UNIQUE with `fee_name`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `monthly_fee_components` model and service before changing this field. (Not declared) |
+| `fee_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `structure_id` | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `monthly_fee_components` model and service before changing this field. (Not declared) |
+| `amount` | `DECIMAL(10, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `monthly_fee_components` model and service before changing this field. (Not declared) |
+| `billing_frequency` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `monthly_fee_components` model and service before changing this field. (Not declared) |
+| `is_optional` | `TINYINT` | NOT NULL | `'0'`; Database default: `'0'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `monthly_fee_components` model and service before changing this field. (Not declared) |
+| `description` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`structure_id`, `fee_name`)
+- CHECK `(`billing_frequency` in (_utf8mb4'MONTHLY',_utf8mb4'QUARTERLY',_utf8mb4'ANNUALLY',_utf8mb4'ONE_TIME'))`
+- CHECK `(`amount` >= 0)`
+- INDEX `ix_monthly_fee_components_structure_id` (`structure_id`)
+
+## `monthly_fee_structures`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `class_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; ON DELETE RESTRICT; UNIQUE with `academic_year`; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `structure_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `monthly_fee_structures` model and service before changing this field. (Not declared) |
+| `description` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`academic_year`, `class_id`)
+- INDEX `ix_monthly_fee_structures_academic_year` (`academic_year`)
+- INDEX `ix_monthly_fee_structures_class_id` (`class_id`)
+
 ## `permissions`
 
 Permission codes granted to roles.
@@ -192,9 +544,9 @@ Permission codes granted to roles.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `code` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Stable code used to identify a role, permission, or subject. Table context: `permissions`. (Model/field-name documentation) |
-| `module` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Permission module/category. (Model/field-name documentation) |
-| `action` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Audit action or permission action name. (Model/field-name documentation) |
+| `code` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Stable code used to identify a role, permission, or subject. Table context: `permissions`. (Model/field-name documentation) |
+| `module` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Permission module/category. (Model/field-name documentation) |
+| `action` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Audit action or permission action name. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
@@ -209,7 +561,7 @@ Hashed refresh-token records and revocation state.
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `user_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | Related user account. (Model/field-name documentation) |
-| `token_hash` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; UNIQUE | No field-specific API rule recorded in this schema catalog. | One-way hash of a refresh token; raw token is not stored. (Model/field-name documentation) |
+| `token_hash` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; UNIQUE | No field-specific API rule recorded in this schema catalog. | One-way hash of a refresh token; raw token is not stored. (Model/field-name documentation) |
 | `expires_at` | `DATETIME` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Expiry time of the refresh-token record. (Model/field-name documentation) |
 | `revoked_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time a refresh token was revoked; null while not revoked. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
@@ -240,9 +592,9 @@ Named application roles.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `code` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Stable code used to identify a role, permission, or subject. Table context: `roles`. (Model/field-name documentation) |
-| `name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `roles`. (Model/field-name documentation) |
-| `description` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `code` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Stable code used to identify a role, permission, or subject. Table context: `roles`. (Model/field-name documentation) |
+| `name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `roles`. (Model/field-name documentation) |
+| `description` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
 | `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
@@ -251,6 +603,36 @@ Named application roles.
 
 - UNIQUE (`code`)
 - INDEX `ix_roles_code` (`code`)
+
+## `school_events`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `title` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `description` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `starts_at` | `DATETIME` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `ends_at` | `DATETIME` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `venue` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `audience` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'all'`; Database default: `'all'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `status` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'pending_review'`; Database default: `'pending_review'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `school_events`. (Model/field-name documentation) |
+| `created_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `reviewed_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `reviewed_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `school_events` model and service before changing this field. (Not declared) |
+| `rejection_reason` | `VARCHAR(500) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- CHECK `(`audience` in (_utf8mb4'public',_utf8mb4'students',_utf8mb4'parents',_utf8mb4'all'))`
+- CHECK `(`status` in (_utf8mb4'pending_review',_utf8mb4'published',_utf8mb4'rejected'))`
+- CHECK `(`starts_at` < `ends_at`)`
+- INDEX `created_by` (`created_by`)
+- INDEX `ix_school_events_starts_at` (`starts_at`)
+- INDEX `reviewed_by` (`reviewed_by`)
 
 ## `student_admissions`
 
@@ -261,12 +643,12 @@ Legacy student-based admission records retained for compatibility.
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `student_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; UNIQUE with `academic_year`; INDEX | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
 | `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
-| `academic_year` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `student_id` | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'draft'`; Database default: `'draft'`. | INDEX | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `student_admissions`. (Model/field-name documentation) |
-| `rejection_reason` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `student_id` | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'draft'`; Database default: `'draft'`. | INDEX | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `student_admissions`. (Model/field-name documentation) |
+| `rejection_reason` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Reason recorded when an inquiry, admission, or document is rejected. (Model/field-name documentation) |
 | `approved_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | User who approved the admission, when applicable. (Model/field-name documentation) |
 | `approved_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time the admission was approved, when approved. (Model/field-name documentation) |
-| `notes` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Additional staff or admission notes. (Model/field-name documentation) |
+| `notes` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Additional staff or admission notes. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
 
@@ -285,29 +667,29 @@ Public admission inquiries and current workflow state.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal surrogate primary key (Database comment) |
-| `inquiry_code` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Application generates the public code on create. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Human-readable inquiry ID, e.g. INQ20260001 (Database comment) |
+| `inquiry_code` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Application generates the public code on create. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Human-readable inquiry ID, e.g. INQ20260001 (Database comment) |
 | `serial_number` | `INTEGER` | NOT NULL | —; Application allocates the serial used in inquiry_code. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Serial used when generating inquiry_code (Database comment) |
-| `first_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student given name (Database comment) |
-| `middle_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student middle name (Database comment) |
-| `last_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student family name (Database comment) |
-| `gender` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student gender (Database comment) |
-| `father_name` | `VARCHAR(200) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Father or guardian name (Database comment) |
+| `first_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student given name (Database comment) |
+| `middle_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student middle name (Database comment) |
+| `last_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student family name (Database comment) |
+| `gender` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student gender (Database comment) |
+| `father_name` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Father or guardian name (Database comment) |
 | `date_of_birth` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student date of birth (Database comment) |
-| `student_mobile` | `VARCHAR(30) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student mobile (Database comment) |
-| `parent_mobile` | `VARCHAR(30) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Parent mobile for verification (Database comment) |
-| `email` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Contact email (Database comment) |
-| `address` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Residential address (Database comment) |
-| `last_school` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Previous school name (Database comment) |
-| `current_class` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current class label from applicant (Database comment) |
-| `admission_for_class` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Target admission class label (Database comment) |
+| `student_mobile` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student mobile (Database comment) |
+| `parent_mobile` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Parent mobile for verification (Database comment) |
+| `email` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Contact email (Database comment) |
+| `address` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Residential address (Database comment) |
+| `last_school` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Previous school name (Database comment) |
+| `current_class` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current class label from applicant (Database comment) |
+| `admission_for_class` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Target admission class label (Database comment) |
 | `last_school_percentage` | `DECIMAL(5, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | API accepts 0–100; DB precision is Numeric(5,2). | Previous school percentage (Database comment) |
 | `admission_for_class_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | Optional FK to classes catalog (Database comment) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Current pipeline status (Database comment) |
-| `rejection_reason` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Parent-visible rejection reason (Database comment) |
-| `internal_notes` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Staff-only notes (Database comment) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Current pipeline status (Database comment) |
+| `rejection_reason` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Parent-visible rejection reason (Database comment) |
+| `internal_notes` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Staff-only notes (Database comment) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
-| `duplicate_key` | `VARCHAR(64) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Application derives a normalized identity hash; null when reapplication is allowed. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Normalized applicant identity hash used to prevent duplicate active inquiries. (Model/field-name documentation) |
+| `duplicate_key` | `VARCHAR(64) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Application derives a normalized identity hash; null is retained only for legacy rows. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Normalized applicant identity hash used to prevent duplicate inquiries across workflow statuses. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
@@ -319,6 +701,83 @@ Public admission inquiries and current workflow state.
 - INDEX `ix_student_inquiry_parent_mobile` (`parent_mobile`)
 - INDEX `ix_student_inquiry_status` (`status`)
 
+## `student_marks`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `component_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `examination_components.id`; ON DELETE CASCADE; UNIQUE with `student_id` | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `student_marks` model and service before changing this field. (Not declared) |
+| `student_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; ON DELETE CASCADE; UNIQUE with `component_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
+| `obtained_marks` | `DECIMAL(8, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Marks earned by the student for the examination subject. (Model/field-name documentation) |
+| `result_status` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Whether the student passed or failed the examination subject. (Model/field-name documentation) |
+| `remarks` | `VARCHAR(500) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional notes about attendance, scheduling, or interview outcome. (Model/field-name documentation) |
+| `entered_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `student_marks` model and service before changing this field. (Not declared) |
+| `updated_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `student_marks` model and service before changing this field. (Not declared) |
+| `grade` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Grade assigned from the student's subject percentage using the class scale. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`component_id`, `student_id`)
+- CHECK `((`obtained_marks` is null) or (`obtained_marks` >= 0))`
+- CHECK `(`result_status` in (_utf8mb4'PASS',_utf8mb4'FAIL',_utf8mb4'ABSENT',_utf8mb4'EXEMPTED'))`
+- INDEX `entered_by` (`entered_by`)
+- INDEX `ix_student_marks_student_id` (`student_id`)
+- INDEX `updated_by` (`updated_by`)
+
+## `student_subject_results`
+
+Calculated results for each student and examination subject.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `examination_subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `examination_subjects.id`; ON DELETE CASCADE; UNIQUE with `student_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Examination subject whose marks produced this result. (Model/field-name documentation) |
+| `student_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; ON DELETE CASCADE; UNIQUE with `examination_subject_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
+| `max_marks` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Maximum marks available for the examination subject. (Model/field-name documentation) |
+| `obtained_marks` | `DECIMAL(8, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Marks earned by the student for the examination subject. (Model/field-name documentation) |
+| `percentage` | `DECIMAL(5, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Subject marks expressed as a percentage of maximum marks. (Model/field-name documentation) |
+| `grade` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Grade assigned from the student's subject percentage using the class scale. (Model/field-name documentation) |
+| `result_status` | `VARCHAR(10) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Whether the student passed or failed the examination subject. (Model/field-name documentation) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`examination_subject_id`, `student_id`)
+- CHECK `(`max_marks` > 0)`
+- CHECK `((`obtained_marks` >= 0) and (`obtained_marks` <= `max_marks`))`
+- CHECK `((`percentage` >= 0) and (`percentage` <= 100))`
+- CHECK `(`result_status` in (_utf8mb4'PASS',_utf8mb4'FAIL'))`
+- INDEX `ix_student_subject_results_examination_subject_id` (`examination_subject_id`)
+- INDEX `ix_student_subject_results_student_id` (`student_id`)
+
+## `student_subject_selections`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `student_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `students.id`; ON DELETE CASCADE; UNIQUE with `class_id`, `subject_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Related enrolled student record. (Model/field-name documentation) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; UNIQUE with `student_id`, `subject_id`; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; UNIQUE with `student_id`, `class_id`; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `is_active` | `TINYINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
+| `selected_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `student_subject_selections` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- UNIQUE (`student_id`, `class_id`, `subject_id`)
+- INDEX `fk_student_subject_selection_offering` (`class_id`, `subject_id`)
+- INDEX `ix_student_subject_selections_class_id` (`class_id`)
+- INDEX `ix_student_subject_selections_student_id` (`student_id`)
+- INDEX `selected_by` (`selected_by`)
+
 ## `students`
 
 Enrolled student records.
@@ -326,13 +785,13 @@ Enrolled student records.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `user_id` | `BIGINT` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | FK → `users.id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | Related user account. (Model/field-name documentation) |
-| `enrollment_number` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Legacy student enrollment identifier retained in the live database. (Model/field-name documentation) |
+| `user_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE SET NULL; INDEX | No field-specific API rule recorded in this schema catalog. | Related user account. (Model/field-name documentation) |
+| `enrollment_number` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Legacy student enrollment identifier retained in the live database. (Model/field-name documentation) |
 | `date_of_birth` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student date of birth. (Model/field-name documentation) |
-| `gender` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student gender value. (Model/field-name documentation) |
-| `address` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Student residential address retained in the live database. (Model/field-name documentation) |
-| `parent_name` | `VARCHAR(200) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy parent/guardian name retained in the live student table. (Model/field-name documentation) |
-| `parent_phone` | `VARCHAR(30) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy parent/guardian phone retained in the live student table. (Model/field-name documentation) |
+| `gender` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student gender value. (Model/field-name documentation) |
+| `address` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Student residential address retained in the live database. (Model/field-name documentation) |
+| `parent_name` | `VARCHAR(200) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy parent/guardian name retained in the live student table. (Model/field-name documentation) |
+| `parent_phone` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy parent/guardian phone retained in the live student table. (Model/field-name documentation) |
 | `inquiry_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Related student inquiry record. (Model/field-name documentation) |
 | `class_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; ON DELETE SET NULL; UNIQUE with `academic_year`, `roll_number`; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
 | `deleted_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time the record was soft-deleted, if deleted. (Model/field-name documentation) |
@@ -340,14 +799,17 @@ Enrolled student records.
 | `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
-| `student_code` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Enrollment service generates this business identifier. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Human-readable identifier assigned when a student is enrolled. (Model/field-name documentation) |
-| `academic_year` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `class_id`, `roll_number` | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `student_code` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Enrollment service generates this business identifier. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Human-readable identifier assigned when a student is enrolled. (Model/field-name documentation) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `class_id`, `roll_number` | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
 | `roll_number` | `INTEGER` | NULL | —; Enrollment service assigns this within class and academic year. | UNIQUE with `class_id`, `academic_year` | No field-specific API rule recorded in this schema catalog. | Student position within the class and academic year. (Model/field-name documentation) |
-| `admission_no` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Optional school admission number or legacy identifier. (Model/field-name documentation) |
-| `first_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Given name of the person or student represented by the row. (Model/field-name documentation) |
-| `last_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Family name of the person or student represented by the row. (Model/field-name documentation) |
+| `admission_no` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Optional school admission number or legacy identifier. (Model/field-name documentation) |
+| `first_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Given name of the person or student represented by the row. (Model/field-name documentation) |
+| `last_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Family name of the person or student represented by the row. (Model/field-name documentation) |
 | `current_class_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `classes.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Legacy class link retained on student records. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'active'`; Database default: `'active'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `students`. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'active'`; Database default: `'active'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `students`. (Model/field-name documentation) |
+| `email` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Email address used for contact or account identity, depending on the table. Table context: `students`. (Model/field-name documentation) |
+| `phone` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Contact phone number, when available. (Model/field-name documentation) |
+| `stream` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Student's academic stream or the stream required by a subject offering. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
@@ -368,16 +830,21 @@ Subject catalog.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `subjects`. (Model/field-name documentation) |
-| `code` | `VARCHAR(20) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Stable code used to identify a role, permission, or subject. Table context: `subjects`. (Model/field-name documentation) |
-| `description` | `TEXT COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
+| `name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Display name of a class, role, or subject, depending on the table. Table context: `subjects`. (Model/field-name documentation) |
+| `code` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Stable code used to identify a role, permission, or subject. Table context: `subjects`. (Model/field-name documentation) |
+| `description` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Human-readable description of a role or subject. (Model/field-name documentation) |
 | `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+| `category` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `subjects` model and service before changing this field. (Not declared) |
+| `subject_type` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'mandatory'`; Database default: `'mandatory'`. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `subjects` model and service before changing this field. (Not declared) |
+| `max_marks` | `DECIMAL(8, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Maximum marks available for the examination subject. (Model/field-name documentation) |
+| `passing_marks` | `DECIMAL(8, 2)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `subjects` model and service before changing this field. (Not declared) |
 
 **Table constraints and indexes**
 
 - UNIQUE (`code`)
+- CHECK `(`subject_type` in (_utf8mb4'mandatory',_utf8mb4'elective',_utf8mb4'optional'))`
 - INDEX `ix_subjects_code` (`code`)
 
 ## `teacher_attendance`
@@ -389,14 +856,30 @@ Teacher attendance by date.
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `teacher_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teachers.id`; UNIQUE with `attendance_date`; INDEX | No field-specific API rule recorded in this schema catalog. | Related teacher record. (Model/field-name documentation) |
 | `attendance_date` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `teacher_id` | No field-specific API rule recorded in this schema catalog. | Calendar date covered by the attendance record. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teacher_attendance`. (Model/field-name documentation) |
-| `remarks` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional notes about attendance, scheduling, or interview outcome. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teacher_attendance`. (Model/field-name documentation) |
+| `remarks` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional notes about attendance, scheduling, or interview outcome. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
 - UNIQUE (`teacher_id`, `attendance_date`)
 - CHECK `(`status` in (_utf8mb4'present',_utf8mb4'absent',_utf8mb4'leave',_utf8mb4'half_day'))`
 - INDEX `ix_teacher_attendance_teacher_id` (`teacher_id`)
+
+## `teacher_class_subjects`
+
+Teacher assignments for a subject within a specific class.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `teacher_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | PK; FK → `teachers.id`; ON DELETE CASCADE | No field-specific API rule recorded in this schema catalog. | Related teacher record. (Model/field-name documentation) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | PK; FK → `class_subjects.class_id,subject_id`; ON DELETE CASCADE; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | PK; FK → `class_subjects.class_id,subject_id`; ON DELETE CASCADE; FK → `subjects.id`; ON DELETE CASCADE; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- INDEX `fk_teacher_class_subjects_subject` (`subject_id`)
+- INDEX `ix_teacher_class_subject_offering` (`class_id`, `subject_id`)
 
 ## `teacher_classes`
 
@@ -424,7 +907,7 @@ Current salary terms for each teacher.
 | `allowance` | `DECIMAL(12, 2)` | NOT NULL | `'0.00'`; Database default: `'0.00'`. | — | No field-specific API rule recorded in this schema catalog. | Additional recurring salary allowance. (Model/field-name documentation) |
 | `deduction` | `DECIMAL(12, 2)` | NOT NULL | `'0.00'`; Database default: `'0.00'`. | — | No field-specific API rule recorded in this schema catalog. | Recurring salary deduction. (Model/field-name documentation) |
 | `effective_from` | `DATE` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Date the salary terms become effective. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'active'`; Database default: `'active'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teacher_salary`. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'active'`; Database default: `'active'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teacher_salary`. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
@@ -443,11 +926,11 @@ Monthly teacher salary payment records.
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `teacher_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teachers.id`; UNIQUE with `payment_month`; INDEX | No field-specific API rule recorded in this schema catalog. | Related teacher record. (Model/field-name documentation) |
 | `salary_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teacher_salary.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Salary terms record used to calculate this payment. (Model/field-name documentation) |
-| `payment_month` | `VARCHAR(7) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `teacher_id` | API expects YYYY-MM; DB stores VARCHAR(7). | Salary month represented as YYYY-MM. (Model/field-name documentation) |
+| `payment_month` | `VARCHAR(7) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE with `teacher_id` | API expects YYYY-MM; DB stores VARCHAR(7). | Salary month represented as YYYY-MM. (Model/field-name documentation) |
 | `gross_amount` | `DECIMAL(12, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Salary amount before monthly deductions. (Model/field-name documentation) |
 | `deduction_amount` | `DECIMAL(12, 2)` | NOT NULL | `'0.00'`; Database default: `'0.00'`. | — | API and DB require 0 <= deduction <= gross amount. | Salary payment deduction for this month. (Model/field-name documentation) |
 | `net_amount` | `DECIMAL(12, 2)` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | API and DB require gross_amount - deduction_amount. | Salary take-home amount after deduction. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'pending'`; Database default: `'pending'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teacher_salary_payments`. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'pending'`; Database default: `'pending'`. | — | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teacher_salary_payments`. (Model/field-name documentation) |
 | `paid_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time payment was marked paid, when applicable. (Model/field-name documentation) |
 
 **Table constraints and indexes**
@@ -482,21 +965,33 @@ Teacher employment profile.
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
 | `user_id` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; ON DELETE CASCADE; UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Related user account. (Model/field-name documentation) |
-| `employee_id` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Legacy employee identifier retained in the live database. (Model/field-name documentation) |
-| `qualification` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy teacher qualification retained in the live database. (Model/field-name documentation) |
-| `specialization` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy teacher specialization retained in the live database. (Model/field-name documentation) |
-| `department` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy department label retained on teacher rows. (Model/field-name documentation) |
+| `employee_id` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Legacy employee identifier retained in the live database. (Model/field-name documentation) |
+| `qualification` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher's professional or academic qualification. (Model/field-name documentation) |
+| `specialization` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Legacy teacher specialization retained in the live database. (Model/field-name documentation) |
+| `department` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Department or academic area assigned to the teacher. (Model/field-name documentation) |
 | `is_active` | `TINYINT` | NOT NULL | `'1'`; Database default: `'1'`. | — | No field-specific API rule recorded in this schema catalog. | Boolean flag indicating whether the record is active. (Model/field-name documentation) |
 | `deleted_at` | `DATETIME` | NULL | —; Unmapped live-database column; population source is not verifiable from the ORM. | — | No field-specific API rule recorded in this schema catalog. | Time the record was soft-deleted, if deleted. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
 | `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
-| `employee_no` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Supplied by the teacher-create client; uniqueness is database-enforced. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Unique employee number assigned to a teacher. (Model/field-name documentation) |
-| `first_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Given name of the person or student represented by the row. (Model/field-name documentation) |
-| `last_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Family name of the person or student represented by the row. (Model/field-name documentation) |
-| `email` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Email address used for contact or account identity, depending on the table. Table context: `teachers`. (Model/field-name documentation) |
-| `phone` | `VARCHAR(30) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Contact phone number, when available. (Model/field-name documentation) |
+| `employee_no` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Teacher service generates the employee identifier; uniqueness is database-enforced. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Unique employee identifier generated by the application. (Model/field-name documentation) |
+| `first_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Given name of the person or student represented by the row. (Model/field-name documentation) |
+| `last_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Family name of the person or student represented by the row. (Model/field-name documentation) |
+| `email` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Email address used for contact or account identity, depending on the table. Table context: `teachers`. (Model/field-name documentation) |
+| `phone` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE | No field-specific API rule recorded in this schema catalog. | Contact phone number, when available. (Model/field-name documentation) |
 | `joining_date` | `DATE` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher employment start date, when recorded. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'active'`; Database default: `'active'`. | INDEX | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teachers`. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'active'`; Database default: `'active'`. | INDEX | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `teachers`. (Model/field-name documentation) |
+| `middle_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional teacher middle name. (Model/field-name documentation) |
+| `alternate_phone` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Optional secondary teacher contact number. (Model/field-name documentation) |
+| `date_of_birth` | `DATE` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher date of birth. (Model/field-name documentation) |
+| `gender` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher gender value. (Model/field-name documentation) |
+| `designation` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher's professional role or position. (Model/field-name documentation) |
+| `experience_years` | `DECIMAL(4, 1)` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher's years of work experience. (Model/field-name documentation) |
+| `employment_type` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher's employment arrangement. (Model/field-name documentation) |
+| `permanent_address` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher's permanent residential address. (Model/field-name documentation) |
+| `current_address` | `TEXT COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Teacher's current residential address. (Model/field-name documentation) |
+| `city` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | City in the teacher's address. (Model/field-name documentation) |
+| `state` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | State or region in the teacher's address. (Model/field-name documentation) |
+| `postal_code` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Postal code in the teacher's address. (Model/field-name documentation) |
 
 **Table constraints and indexes**
 
@@ -509,6 +1004,38 @@ Teacher employment profile.
 - INDEX `ix_teachers_employee_id` (`employee_id`)
 - INDEX `ix_teachers_status` (`status`)
 - INDEX `ix_teachers_user_id` (`user_id`)
+
+## `timetable_entries`
+
+Table description is not recorded in source.
+
+| Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
+|---|---|---|---|---|---|---|
+| `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
+| `class_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Class catalog record associated with this enrollment/application/assignment. (Model/field-name documentation) |
+| `subject_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `class_subjects.class_id,subject_id`; ON DELETE RESTRICT; FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related subject catalog row. (Model/field-name documentation) |
+| `teacher_id` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `teacher_class_subjects.teacher_id,class_id,subject_id`; ON DELETE RESTRICT; INDEX; INDEX | No field-specific API rule recorded in this schema catalog. | Related teacher record. (Model/field-name documentation) |
+| `day_of_week` | `INTEGER` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `timetable_entries` model and service before changing this field. (Not declared) |
+| `start_time` | `TIME` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `timetable_entries` model and service before changing this field. (Not declared) |
+| `end_time` | `TIME` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `timetable_entries` model and service before changing this field. (Not declared) |
+| `room` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `timetable_entries` model and service before changing this field. (Not declared) |
+| `academic_year` | `VARCHAR(20) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | INDEX | No field-specific API rule recorded in this schema catalog. | Academic year/session label associated with the record. (Model/field-name documentation) |
+| `created_by` | `BIGINT` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `timetable_entries` model and service before changing this field. (Not declared) |
+| `updated_by` | `BIGINT` | NULL | —; Client, service, or migration supplied; see source and API schema. | FK → `users.id`; INDEX | No field-specific API rule recorded in this schema catalog. | Purpose is not explicitly documented in the database schema; inspect the `timetable_entries` model and service before changing this field. (Not declared) |
+| `created_at` | `DATETIME` | NOT NULL | `(now())`; Database default: `(now())`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |
+| `updated_at` | `DATETIME` | NULL | —; Application ORM update hook; no database default. | — | No field-specific API rule recorded in this schema catalog. | Time the row was most recently updated, when recorded. (Model/field-name documentation) |
+
+**Table constraints and indexes**
+
+- CHECK `(`day_of_week` between 0 and 6)`
+- CHECK `(`start_time` < `end_time`)`
+- INDEX `created_by` (`created_by`)
+- INDEX `fk_timetable_class_subject` (`class_id`, `subject_id`)
+- INDEX `fk_timetable_teacher_class_subject` (`teacher_id`, `class_id`, `subject_id`)
+- INDEX `ix_timetable_entries_academic_year` (`academic_year`)
+- INDEX `ix_timetable_entries_class_id` (`class_id`)
+- INDEX `ix_timetable_entries_teacher_id` (`teacher_id`)
+- INDEX `updated_by` (`updated_by`)
 
 ## `user_roles`
 
@@ -530,12 +1057,12 @@ Accounts used for staff authentication and authorization.
 | Column | MySQL type | DB nullability | Default / generation | PK/FK/unique/index | Database/API rules | Description |
 |---|---|---|---|---|---|---|
 | `id` | `BIGINT` | NOT NULL | —; Database-generated auto-increment primary key. | PK | No field-specific API rule recorded in this schema catalog. | Internal primary key for the row. (Model/field-name documentation) |
-| `first_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Given name of the person or student represented by the row. (Model/field-name documentation) |
-| `last_name` | `VARCHAR(100) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Family name of the person or student represented by the row. (Model/field-name documentation) |
-| `email` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Email address used for contact or account identity, depending on the table. Table context: `users`. (Model/field-name documentation) |
-| `phone` | `VARCHAR(30) COLLATE "UTF8MB4_UNICODE_CI"` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Contact phone number, when available. (Model/field-name documentation) |
-| `password_hash` | `VARCHAR(255) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | One-way password hash; the plain-text password is not stored. (Model/field-name documentation) |
-| `status` | `VARCHAR(50) COLLATE "UTF8MB4_UNICODE_CI"` | NOT NULL | `'ACTIVE'`; Database default: `'ACTIVE'`. | INDEX | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `users`. (Model/field-name documentation) |
+| `first_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Given name of the person or student represented by the row. (Model/field-name documentation) |
+| `last_name` | `VARCHAR(100) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Family name of the person or student represented by the row. (Model/field-name documentation) |
+| `email` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Email address used for contact or account identity, depending on the table. Table context: `users`. (Model/field-name documentation) |
+| `phone` | `VARCHAR(30) COLLATE UTF8MB4_UNICODE_CI` | NULL | —; Client, service, or migration supplied; see source and API schema. | UNIQUE; INDEX | No field-specific API rule recorded in this schema catalog. | Contact phone number, when available. (Model/field-name documentation) |
+| `password_hash` | `VARCHAR(255) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | One-way password hash; the plain-text password is not stored. (Model/field-name documentation) |
+| `status` | `VARCHAR(50) COLLATE UTF8MB4_UNICODE_CI` | NOT NULL | `'ACTIVE'`; Database default: `'ACTIVE'`. | INDEX | No field-specific API rule recorded in this schema catalog. | Current workflow, employment, account, attendance, or payment state. Table context: `users`. (Model/field-name documentation) |
 | `last_login_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time of the user's most recent successful login. (Model/field-name documentation) |
 | `deleted_at` | `DATETIME` | NULL | —; Client, service, or migration supplied; see source and API schema. | — | No field-specific API rule recorded in this schema catalog. | Time the record was soft-deleted, if deleted. (Model/field-name documentation) |
 | `created_at` | `DATETIME` | NOT NULL | `CURRENT_TIMESTAMP`; Database default: `CURRENT_TIMESTAMP`. | — | No field-specific API rule recorded in this schema catalog. | Time the row was created. (Model/field-name documentation) |

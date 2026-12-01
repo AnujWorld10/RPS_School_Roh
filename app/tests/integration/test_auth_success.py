@@ -1,5 +1,9 @@
 """Integration tests for auth success paths and token handling."""
 
+import logging
+
+from app.core.logging.formatters import JSONFormatter
+
 ADMIN_EMAIL = "test-admin@school.com"
 ADMIN_PASSWORD = "TestAdmin@123"
 
@@ -179,18 +183,27 @@ def test_login_with_invalid_email_fails(client):
     assert body["success"] is False
 
 
-def test_login_with_wrong_password_fails(client):
+def test_login_with_wrong_password_fails(client, caplog):
     """POST /login with wrong password returns 401."""
-    response = client.post(
-        "/api/v1/auth/login",
-        json={
-            "email": ADMIN_EMAIL,
-            "password": "WrongPassword@123",
-        },
-    )
+    with caplog.at_level(logging.WARNING, logger="app.security"):
+        response = client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": ADMIN_EMAIL,
+                "password": "WrongPassword@123",
+            },
+        )
     assert response.status_code == 401
     body = response.json()
     assert body["success"] is False
+    event = next(
+        record
+        for record in caplog.records
+        if getattr(record, "event", None) == "auth.authentication.failed"
+    )
+    formatted = JSONFormatter().format(event)
+    assert ADMIN_EMAIL not in formatted
+    assert "WrongPassword@123" not in formatted
 
 
 def test_me_without_token_returns_401(client):

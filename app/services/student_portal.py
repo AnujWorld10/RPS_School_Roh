@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.exceptions import AuthenticationException, ConflictException, NotFoundException
+from app.core.logging.service_events import log_authentication_failure
 from app.core.security import hash_password, validate_password_strength
 from app.core.transactions import transaction
 from app.models.admission import InquiryAdmission
@@ -69,6 +70,7 @@ class StudentPortalService:
                     or student.email is None
                     or student.email.strip().casefold() != email
                 ):
+                    log_authentication_failure(request, "student_portal_registration")
                     raise AuthenticationException(_INVALID_REGISTRATION)
                 if student.user_id is not None or self.users.email_exists(email):
                     raise ConflictException(_DUPLICATE_REGISTRATION)
@@ -121,6 +123,7 @@ class StudentPortalService:
             )
         )
         if student is None or student.portal_user is None:
+            log_authentication_failure(request, "student_portal_login")
             raise AuthenticationException("Invalid student ID or password.")
         return AuthService(self.session).login(
             LoginRequest(
@@ -157,6 +160,7 @@ class StudentPortalService:
             if school_class
             else None,
             academic_year=student.academic_year,
+            stream=student.stream,
             email=portal_user.email,
             phone=student.phone,
             address=admission.permanent_address

@@ -4,7 +4,7 @@
 
 The OpenAPI schema at `/openapi.json` and interactive `/docs` are the runtime contract. This file provides a browsable snapshot of every operation, its parameters, request and response schemas, and the field constraints exposed by OpenAPI. The shared response envelopes and route permissions are documented in [the technical guide](technical-documentation.md#8-authentication--authorization).
 
-**Operations:** 141
+**Operations:** 147
 
 ## Operations
 
@@ -79,9 +79,9 @@ Required: Yes
   "last_name": "Sharma",
   "gender": "male",
   "father_name": "Rohit Sharma",
-  "dob": "2018-04-12",
+  "date_of_birth": "2018-04-12",
   "student_mobile": null,
-  "parent_mobile": "+919876543210",
+  "parent_mobile": "9876543210",
   "email": "parent@example.com",
   "address": "12 School Road, Pune",
   "last_school": "Green Valley School",
@@ -138,7 +138,7 @@ Requires the parent email and mobile number submitted with the inquiry.
 |---|---|---:|---|---|
 | `inquiry_code` | path | Yes | string; Example: `INQ202600007` | Inquiry tracking code returned when the inquiry was submitted. |
 | `X-Parent-Email` | header | Yes | string (email) | Email address supplied with the original inquiry. |
-| `X-Parent-Mobile` | header | Yes | string | Parent/guardian mobile number supplied with the original inquiry. |
+| `X-Parent-Mobile` | header | Yes | string | Exactly 10 digits; parent/guardian mobile supplied with the original inquiry. |
 
 **Request body:** Not used by this endpoint.
 
@@ -235,7 +235,7 @@ Required: Yes
 {
   "inquiry_code": "INQ202600007",
   "email": "parent@example.com",
-  "parent_mobile": "+919876543210",
+  "parent_mobile": "9876543210",
   "first_name": "Aarav",
   "middle_name": null,
   "last_name": "Sharma",
@@ -433,7 +433,7 @@ Download the admission letter after enrollment
 |---|---|---:|---|---|
 | `inquiry_code` | path | Yes | string | — |
 | `X-Parent-Email` | header | Yes | string (email) | — |
-| `X-Parent-Mobile` | header | Yes | string | — |
+| `X-Parent-Mobile` | header | Yes | string | Exactly 10 digits. |
 
 **Request body:** Not used by this endpoint.
 
@@ -592,6 +592,63 @@ Assign Class Subject Teacher
 **Illustrative success response**
 
 The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
+
+**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
+
+### `PUT /api/v1/academics/classes/{class_id}/grading-scale`
+
+Assign Class Grading Scale
+
+**Group:** `academics`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `academics.grading.manage`.
+
+**Parameters**
+
+| Name | Location | Required | Type and constraints | Description |
+|---|---|---:|---|---|
+| `class_id` | path | Yes | integer | Numeric database ID of the class. |
+
+**Request body**
+
+Required: Yes
+- `application/json`: [`GradingScaleAssignmentRequest`](#gradingscaleassignmentrequest)
+
+**Illustrative JSON request**
+
+```json
+{
+  "scale_code": "Example scale code"
+}
+```
+
+**Illustrative success response**
+
+HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the token strings are not valid credentials.
+
+```json
+{
+  "success": true,
+  "message": "Class grading scale assigned successfully",
+  "data": {
+    "class_id": 1,
+    "scale_code": "DEFAULT"
+  },
+  "meta": {
+    "request_id": "example-request-id",
+    "timestamp": "2026-10-20T10:00:00Z"
+  }
+}
+```
 
 **Responses**
 
@@ -809,7 +866,7 @@ List Examinations
 
 **OpenAPI authentication:** `HTTPBearer`
 
-**Authorization requirement:** Requires permission `academics.examinations.manage`.
+**Authorization requirement:** Requires at least one of these permissions: `academics.examinations.manage`, `academics.results.read`.
 
 **Parameters**
 
@@ -840,7 +897,7 @@ Get Examination
 
 **OpenAPI authentication:** `HTTPBearer`
 
-**Authorization requirement:** Requires permission `academics.examinations.manage`.
+**Authorization requirement:** Requires at least one of these permissions: `academics.examinations.manage`, `academics.results.read`.
 
 **Parameters**
 
@@ -1096,7 +1153,7 @@ List Examination Results
 
 **OpenAPI authentication:** `HTTPBearer`
 
-**Authorization requirement:** Requires permission `academics.examinations.manage`.
+**Authorization requirement:** Requires at least one of these permissions: `academics.examinations.manage`, `academics.results.read`.
 
 **Parameters**
 
@@ -1207,7 +1264,7 @@ List My Teaching Assignments
 
 **OpenAPI authentication:** `HTTPBearer`
 
-**Authorization requirement:** Requires permission `teaching_assignments.manage`.
+**Authorization requirement:** Requires permission `teachers.read_own_profile`.
 
 **Parameters:** None.
 
@@ -1222,70 +1279,6 @@ The handler does not have a declared response model in OpenAPI; its exact data s
 | HTTP status | Description | Response schema |
 |---:|---|---|
 | `200` | Successful Response | `application/json`: object |
-
-### `POST /api/v1/teachers/me/class-subjects`
-
-Add My Teaching Assignment
-
-**Group:** `role portals`
-
-**OpenAPI authentication:** `HTTPBearer`
-
-**Authorization requirement:** Requires permission `teaching_assignments.manage`.
-
-**Parameters**
-
-| Name | Location | Required | Type and constraints | Description |
-|---|---|---:|---|---|
-| `class_id` | query | Yes | integer | Numeric database ID of the class. |
-| `subject_id` | query | Yes | integer | Numeric database ID of the subject. |
-
-**Request body:** Not used by this endpoint.
-
-**Illustrative success response**
-
-The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
-
-**Responses**
-
-| HTTP status | Description | Response schema |
-|---:|---|---|
-| `201` | Successful Response | `application/json`: object |
-| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
-
-**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
-
-### `DELETE /api/v1/teachers/me/class-subjects/{class_id}/{subject_id}`
-
-Remove My Teaching Assignment
-
-**Group:** `role portals`
-
-**OpenAPI authentication:** `HTTPBearer`
-
-**Authorization requirement:** Requires permission `teaching_assignments.manage`.
-
-**Parameters**
-
-| Name | Location | Required | Type and constraints | Description |
-|---|---|---:|---|---|
-| `class_id` | path | Yes | integer | Numeric database ID of the class. |
-| `subject_id` | path | Yes | integer | Numeric database ID of the subject. |
-
-**Request body:** Not used by this endpoint.
-
-**Illustrative success response**
-
-The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
-
-**Responses**
-
-| HTTP status | Description | Response schema |
-|---:|---|---|
-| `200` | Successful Response | `application/json`: object |
-| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
-
-**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
 
 ### `GET /api/v1/assignments`
 
@@ -2595,6 +2588,7 @@ HTTP `201`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "name": "Grade 5",
     "section": "A",
     "academic_year": "2026-2027",
+    "grading_scale_code": "DEFAULT",
     "capacity": 1,
     "status": "active"
   },
@@ -2628,10 +2622,10 @@ List Classes
 
 | Name | Location | Required | Type and constraints | Description |
 |---|---|---:|---|---|
+| `academic_year` | query | No | anyOf: string, null; Example: `2026-2027` | Filter by academic year. |
 | `name` | query | No | anyOf: string, null | Filter by grade or class name. |
 | `section` | query | No | anyOf: string, null | Filter by section. |
 | `section_is_null` | query | No | boolean | Filter for classes without a section. |
-| `academic_year` | query | No | anyOf: string, null; Example: `2026-2027` | Filter by academic year. |
 | `status` | query | No | anyOf: [`ClassStatus`](#classstatus), null | Filter by class state: active or inactive. |
 | `page` | query | No | integer | 1-based page number to return. |
 | `limit` | query | No | integer | Number of records per page, from 1 to 100. |
@@ -2655,6 +2649,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
       "name": "Grade 5",
       "section": "A",
       "academic_year": "2026-2027",
+      "grading_scale_code": "DEFAULT",
       "capacity": 1,
       "status": "active"
     }
@@ -2713,6 +2708,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "name": "Grade 5",
     "section": "A",
     "academic_year": "2026-2027",
+    "grading_scale_code": "DEFAULT",
     "capacity": 1,
     "status": "active"
   },
@@ -2779,6 +2775,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "name": "Grade 5",
     "section": "A",
     "academic_year": "2026-2027",
+    "grading_scale_code": "DEFAULT",
     "capacity": 1,
     "status": "active"
   },
@@ -5091,6 +5088,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "class_name": "Example class name",
     "section": "A",
     "academic_year": "2026-2027",
+    "stream": "Example stream",
     "email": "parent@example.com",
     "phone": "+919876543211",
     "address": "12 School Road, Pune",
@@ -5322,7 +5320,8 @@ Required: Yes
   "gender": "male",
   "email": "parent@example.com",
   "phone": "+919876543211",
-  "current_class_id": 1
+  "current_class_id": 1,
+  "stream": "science"
 }
 ```
 
@@ -5345,6 +5344,7 @@ HTTP `201`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "email": "parent@example.com",
     "phone": "+919876543211",
     "current_class_id": 1,
+    "stream": "science",
     "status": "active"
   },
   "meta": {
@@ -5407,6 +5407,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
       "email": "parent@example.com",
       "phone": "+919876543211",
       "current_class_id": 1,
+      "stream": "science",
       "status": "active"
     }
   ],
@@ -5469,6 +5470,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "email": "parent@example.com",
     "phone": "+919876543211",
     "current_class_id": 1,
+    "stream": "science",
     "status": "active"
   },
   "meta": {
@@ -5518,7 +5520,8 @@ Required: Yes
   "gender": "male",
   "email": "parent@example.com",
   "phone": "+919876543211",
-  "current_class_id": 1
+  "current_class_id": 1,
+  "stream": "science"
 }
 ```
 
@@ -5541,6 +5544,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "email": "parent@example.com",
     "phone": "+919876543211",
     "current_class_id": 1,
+    "stream": "science",
     "status": "active"
   },
   "meta": {
@@ -5651,6 +5655,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "email": "parent@example.com",
     "phone": "+919876543211",
     "current_class_id": 1,
+    "stream": "science",
     "status": "active"
   },
   "meta": {
@@ -5695,7 +5700,8 @@ Required: Yes
 ```json
 {
   "class_id": 1,
-  "academic_year": "2026-2027"
+  "academic_year": "2026-2027",
+  "stream": "science"
 }
 ```
 
@@ -5718,6 +5724,7 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "email": "parent@example.com",
     "phone": "+919876543211",
     "current_class_id": 1,
+    "stream": "science",
     "status": "active"
   },
   "meta": {
@@ -6702,7 +6709,8 @@ Required: Yes
 
 ```json
 {
-  "class_id": 1
+  "class_id": 1,
+  "stream": "science"
 }
 ```
 
@@ -6723,6 +6731,7 @@ HTTP `201`. IDs, dates, request IDs, and tokens below are illustrative; the toke
     "class_id": 1,
     "section": "A",
     "academic_year": "2026-2027",
+    "stream": "science",
     "roll_number": 1
   },
   "meta": {
@@ -6805,6 +6814,212 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
 
 **Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
 
+### `GET /api/v1/teachers/me/profile`
+
+Get My Teacher Profile
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `teachers.read_own_profile`.
+
+**Parameters:** None.
+
+**Request body:** Not used by this endpoint.
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+
+### `PUT /api/v1/teachers/me/profile`
+
+Update My Teacher Profile
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `teachers.update_own_profile`.
+
+**Parameters:** None.
+
+**Request body**
+
+Required: Yes
+- `application/json`: [`TeacherSelfUpdateRequest`](#teacherselfupdaterequest)
+
+**Illustrative JSON request**
+
+```json
+{
+  "email": "parent@example.com",
+  "phone": "+919876543211",
+  "alternate_phone": "Example alternate phone",
+  "current_address": "Example current address",
+  "permanent_address": "12 School Road, Pune",
+  "city": "Example city",
+  "state": "Example state",
+  "postal_code": "Example postal code"
+}
+```
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
+
+**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
+
+### `GET /api/v1/teachers/me/assignment-history`
+
+Get My Teacher Assignment History
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `teachers.read_own_profile`.
+
+**Parameters:** None.
+
+**Request body:** Not used by this endpoint.
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+
+### `GET /api/v1/teachers/me/students`
+
+List My Assigned Students
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `students.read_assigned`.
+
+**Parameters**
+
+| Name | Location | Required | Type and constraints | Description |
+|---|---|---:|---|---|
+| `status` | query | No | anyOf: string, null | — |
+| `current_class_id` | query | No | anyOf: integer, null | — |
+| `search` | query | No | anyOf: string, null | — |
+| `page` | query | No | integer | 1-based page number to return. |
+| `limit` | query | No | integer | Number of records per page, from 1 to 100. |
+| `sort_by` | query | No | string | Field used to sort results; supported fields depend on the endpoint. |
+| `sort_order` | query | No | string; Allowed values: `asc, desc` | Sort direction: asc or desc. |
+
+**Request body:** Not used by this endpoint.
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
+
+**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
+
+### `GET /api/v1/teachers/me/students/{student_id}`
+
+Get My Assigned Student
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `students.read_assigned`.
+
+**Parameters**
+
+| Name | Location | Required | Type and constraints | Description |
+|---|---|---:|---|---|
+| `student_id` | path | Yes | integer | Numeric database ID of the student. |
+
+**Request body:** Not used by this endpoint.
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
+
+**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
+
+### `PUT /api/v1/teachers/me/students/{student_id}`
+
+Update My Assigned Student
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `students.update_assigned`.
+
+**Parameters**
+
+| Name | Location | Required | Type and constraints | Description |
+|---|---|---:|---|---|
+| `student_id` | path | Yes | integer | Numeric database ID of the student. |
+
+**Request body**
+
+Required: Yes
+- `application/json`: [`TeacherAssignedStudentUpdateRequest`](#teacherassignedstudentupdaterequest)
+
+**Illustrative JSON request**
+
+```json
+{
+  "first_name": "Aarav",
+  "last_name": "Sharma",
+  "email": "parent@example.com",
+  "phone": "+919876543211"
+}
+```
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
+| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
+
+**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
+
 ### `POST /api/v1/teachers`
 
 Create Teacher
@@ -6826,13 +7041,27 @@ Required: Yes
 
 ```json
 {
-  "employee_no": "EMP-2026-001",
   "first_name": "Aarav",
+  "middle_name": null,
   "last_name": "Sharma",
   "email": "parent@example.com",
   "phone": "+919876543211",
   "joining_date": "2026-04-01",
-  "user_id": 1
+  "user_id": 1,
+  "initial_password": "Example initial password",
+  "date_of_birth": "2018-04-12",
+  "gender": "male",
+  "alternate_phone": "Example alternate phone",
+  "designation": "Example designation",
+  "department": "Example department",
+  "qualification": "Example qualification",
+  "experience_years": 1.0,
+  "employment_type": "Example employment type",
+  "permanent_address": "12 School Road, Pune",
+  "current_address": "Example current address",
+  "city": "Example city",
+  "state": "Example state",
+  "postal_code": "Example postal code"
 }
 ```
 
@@ -6846,11 +7075,25 @@ HTTP `201`. IDs, dates, request IDs, and tokens below are illustrative; the toke
   "message": "Teacher created successfully",
   "data": {
     "id": 1,
-    "employee_no": "EMP-2026-001",
+    "employee_no": "RPS-TCH-00001",
     "first_name": "Aarav",
+    "middle_name": null,
     "last_name": "Sharma",
     "email": "parent@example.com",
     "phone": "+919876543211",
+    "alternate_phone": "Example alternate phone",
+    "date_of_birth": "2018-04-12",
+    "gender": "male",
+    "designation": "Example designation",
+    "department": "Example department",
+    "qualification": "Example qualification",
+    "experience_years": 1.0,
+    "employment_type": "Example employment type",
+    "permanent_address": "12 School Road, Pune",
+    "current_address": "Example current address",
+    "city": "Example city",
+    "state": "Example state",
+    "postal_code": "Example postal code",
     "joining_date": "2026-04-01",
     "status": "active"
   },
@@ -6904,11 +7147,25 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
   "data": [
     {
       "id": 1,
-      "employee_no": "EMP-2026-001",
+      "employee_no": "RPS-TCH-00001",
       "first_name": "Aarav",
+      "middle_name": null,
       "last_name": "Sharma",
       "email": "parent@example.com",
       "phone": "+919876543211",
+      "alternate_phone": "Example alternate phone",
+      "date_of_birth": "2018-04-12",
+      "gender": "male",
+      "designation": "Example designation",
+      "department": "Example department",
+      "qualification": "Example qualification",
+      "experience_years": 1.0,
+      "employment_type": "Example employment type",
+      "permanent_address": "12 School Road, Pune",
+      "current_address": "Example current address",
+      "city": "Example city",
+      "state": "Example state",
+      "postal_code": "Example postal code",
       "joining_date": "2026-04-01",
       "status": "active"
     }
@@ -6963,11 +7220,25 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
   "message": "Teacher fetched successfully",
   "data": {
     "id": 1,
-    "employee_no": "EMP-2026-001",
+    "employee_no": "RPS-TCH-00001",
     "first_name": "Aarav",
+    "middle_name": null,
     "last_name": "Sharma",
     "email": "parent@example.com",
     "phone": "+919876543211",
+    "alternate_phone": "Example alternate phone",
+    "date_of_birth": "2018-04-12",
+    "gender": "male",
+    "designation": "Example designation",
+    "department": "Example department",
+    "qualification": "Example qualification",
+    "experience_years": 1.0,
+    "employment_type": "Example employment type",
+    "permanent_address": "12 School Road, Pune",
+    "current_address": "Example current address",
+    "city": "Example city",
+    "state": "Example state",
+    "postal_code": "Example postal code",
     "joining_date": "2026-04-01",
     "status": "active"
   },
@@ -7013,10 +7284,25 @@ Required: Yes
 ```json
 {
   "first_name": "Aarav",
+  "middle_name": null,
   "last_name": "Sharma",
   "email": "parent@example.com",
   "phone": "+919876543211",
-  "status": "active"
+  "joining_date": "2026-10-20",
+  "status": "active",
+  "alternate_phone": "Example alternate phone",
+  "date_of_birth": "2018-04-12",
+  "gender": "male",
+  "designation": "Example designation",
+  "department": "Example department",
+  "qualification": "Example qualification",
+  "experience_years": 1.0,
+  "employment_type": "Example employment type",
+  "permanent_address": "12 School Road, Pune",
+  "current_address": "Example current address",
+  "city": "Example city",
+  "state": "Example state",
+  "postal_code": "Example postal code"
 }
 ```
 
@@ -7030,11 +7316,25 @@ HTTP `200`. IDs, dates, request IDs, and tokens below are illustrative; the toke
   "message": "Teacher updated successfully",
   "data": {
     "id": 1,
-    "employee_no": "EMP-2026-001",
+    "employee_no": "RPS-TCH-00001",
     "first_name": "Aarav",
+    "middle_name": null,
     "last_name": "Sharma",
     "email": "parent@example.com",
     "phone": "+919876543211",
+    "alternate_phone": "Example alternate phone",
+    "date_of_birth": "2018-04-12",
+    "gender": "male",
+    "designation": "Example designation",
+    "department": "Example department",
+    "qualification": "Example qualification",
+    "experience_years": 1.0,
+    "employment_type": "Example employment type",
+    "permanent_address": "12 School Road, Pune",
+    "current_address": "Example current address",
+    "city": "Example city",
+    "state": "Example state",
+    "postal_code": "Example postal code",
     "joining_date": "2026-04-01",
     "status": "active"
   },
@@ -7268,6 +7568,37 @@ HTTP `201`. IDs, dates, request IDs, and tokens below are illustrative; the toke
 | HTTP status | Description | Response schema |
 |---:|---|---|
 | `201` | Successful Response | `application/json`: object |
+| `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
+
+**Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
+
+### `GET /api/v1/teachers/{teacher_id}/assignment-history`
+
+Get Teacher Assignment History
+
+**Group:** `teachers`
+
+**OpenAPI authentication:** `HTTPBearer`
+
+**Authorization requirement:** Requires permission `teachers.read`.
+
+**Parameters**
+
+| Name | Location | Required | Type and constraints | Description |
+|---|---|---:|---|---|
+| `teacher_id` | path | Yes | integer | Numeric database ID of the teacher. |
+
+**Request body:** Not used by this endpoint.
+
+**Illustrative success response**
+
+The handler does not have a declared response model in OpenAPI; its exact data structure must be checked in the route implementation.
+
+**Responses**
+
+| HTTP status | Description | Response schema |
+|---:|---|---|
+| `200` | Successful Response | `application/json`: object |
 | `422` | Validation Error | Standard API error envelope; see [HTTP 422 example](#http-422-validation-error). The runtime handler replaces FastAPI's default validation-error body. |
 
 **Validation failure example:** See [HTTP 422 error example](#http-422-validation-error). The exact error field/message depends on which path, query, header, form, or body rule failed.
@@ -8052,7 +8383,7 @@ Frequency used to bill a recurring fee component.
 |---|---|---:|---|---|
 | `inquiry_code` | string | Yes | Min length: `5`; Max length: `20` | Inquiry tracking code returned when the inquiry was submitted.; Example: `INQ202600007` |
 | `email` | string (email) | Yes | — | Email address supplied with the original inquiry. |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | Parent/guardian mobile number supplied with the original inquiry. |
+| `parent_mobile` | string | Yes | Exactly 10 digits | Parent/guardian mobile number supplied with the original inquiry. |
 | `class_id` | integer | Yes | — | Catalog ID of the class requested for admission.; Example: `1` |
 | `academic_year` | string | Yes | Min length: `4`; Max length: `20` | Academic year for admission.; Example: `2026-2027` |
 | `student_aadhaar` | string | No | Default: `` | 12-digit student Aadhaar number. |
@@ -8075,7 +8406,7 @@ Frequency used to bill a recurring fee component.
 |---|---|---:|---|---|
 | `inquiry_code` | string | Yes | Min length: `5`; Max length: `20` | — |
 | `email` | string (email) | Yes | — | — |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | — |
+| `parent_mobile` | string | Yes | Exactly 10 digits | — |
 | `document_type` | string | Yes | — | — |
 | `file` | string | Yes | — | — |
 
@@ -8170,6 +8501,7 @@ Staff-selected class section for an approved admission.
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
 | `class_id` | integer | Yes | — | Active class/section selected for enrollment. |
+| `stream` | anyOf: string, null | No | — | Required when enrolling into grade 11 or 12. |
 
 ### `EventCreateRequest`
 
@@ -8251,6 +8583,12 @@ Student gender values accepted on public inquiry forms.
 | `minimum_percentage` | anyOf: number, string | Yes | — | — |
 | `maximum_percentage` | anyOf: number, string | Yes | — | — |
 | `description` | anyOf: string, null | No | — | — |
+
+### `GradingScaleAssignmentRequest`
+
+| Property | Type | Required | Constraints | Description |
+|---|---|---:|---|---|
+| `scale_code` | string | Yes | Min length: `1`; Max length: `50` | — |
 
 ### `GradingScaleUpdateRequest`
 
@@ -8431,16 +8769,18 @@ Record pass, fail, or absent for a scheduled interview.
 
 Request body for POST /api/v1/public/student/inquiry.
 
+`date_of_birth` is canonical; the legacy request property `dob` remains accepted.
+
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | Applicant student's given name. |
-| `middle_name` | anyOf: string, null | No | — | Optional middle name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | Applicant student's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Applicant student's given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | Optional middle name. |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Applicant student's family name. |
 | `gender` | [`Gender`](#gender) | Yes | — | Student gender: male, female, or other. |
-| `father_name` | string | Yes | Min length: `1`; Max length: `200` | Father's or legal guardian's full name. |
-| `dob` | string (date) | Yes | — | Student date of birth (YYYY-MM-DD); cannot be in the future.; Example: `2018-04-12` |
-| `student_mobile` | anyOf: string, null | No | — | Optional student contact number. |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | Parent or guardian phone; also used to verify status lookups. |
+| `father_name` | string | Yes | Min length: `1`; Max length: `200`; letters and spaces only | Father's or legal guardian's full name. |
+| `date_of_birth` | string (date) | Yes | — | Student date of birth (YYYY-MM-DD); cannot be in the future.; Example: `2018-04-12` |
+| `student_mobile` | anyOf: string, null | No | Exactly 10 digits, when provided | Optional student contact number. |
+| `parent_mobile` | string | Yes | Min length: `10`; Max length: `10` | 10-digit parent or guardian mobile; also used to verify status lookups. |
 | `email` | string (email) | Yes | — | Parent or guardian email; also used to verify status lookups. |
 | `address` | string | Yes | Min length: `5` | Applicant's residential address. |
 | `last_school` | string | Yes | Min length: `1`; Max length: `255` | Name of the school most recently attended. |
@@ -8455,18 +8795,20 @@ Request body for PUT /api/v1/public/student/inquiry/update.
 
 Parent must prove ownership via inquiry_code + email + parent_mobile.
 
+The legacy request property `dob` is accepted as an alias; `date_of_birth` is the canonical field.
+
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
 | `inquiry_code` | string | Yes | Min length: `5`; Max length: `20` | Inquiry tracking code returned at submission.; Example: `INQ202600007` |
 | `email` | string (email) | Yes | — | Email submitted with this inquiry, used to verify ownership. |
-| `parent_mobile` | string | Yes | Min length: `5`; Max length: `30` | Parent/guardian mobile submitted with this inquiry, used to verify ownership. |
-| `first_name` | anyOf: string, null | No | — | Updated student given name. |
-| `middle_name` | anyOf: string, null | No | — | Updated student middle name. |
-| `last_name` | anyOf: string, null | No | — | Updated student family name. |
+| `parent_mobile` | string | Yes | Exactly 10 digits | Parent/guardian mobile submitted with this inquiry. |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated student given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated student middle name. |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated student family name. |
 | `gender` | anyOf: [`Gender`](#gender), null | No | — | Updated gender: male, female, or other. |
-| `father_name` | anyOf: string, null | No | — | Updated father or legal guardian name. |
-| `dob` | anyOf: string (date), null | No | — | Updated date of birth (YYYY-MM-DD).; Example: `2018-04-12` |
-| `student_mobile` | anyOf: string, null | No | — | Updated student contact number. |
+| `father_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated father or legal guardian name. |
+| `date_of_birth` | anyOf: string (date), null | No | Cannot be in the future; `dob` is also accepted | Updated date of birth (YYYY-MM-DD).; Example: `2018-04-12` |
+| `student_mobile` | anyOf: string, null | No | Exactly 10 digits, when provided | Updated student contact number. |
 | `address` | anyOf: string, null | No | — | Updated residential address. |
 | `last_school` | anyOf: string, null | No | — | Updated last school name. |
 | `current_class` | anyOf: string, null | No | — | Updated current class or grade. |
@@ -8516,19 +8858,21 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 |---|---|---:|---|---|
 | `class_id` | integer | Yes | — | ID of the class to assign.; Example: `1` |
 | `academic_year` | string | Yes | Min length: `4`; Max length: `20` | Academic year for the assignment.; Example: `2026-2027` |
+| `stream` | anyOf: string, null | No | — | Required when assigning a student to grade 11 or 12. |
 
 ### `StudentCreateRequest`
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
 | `admission_no` | anyOf: string, null | No | — | Optional school-issued admission number.; Example: `ADM2026001` |
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | Student's given name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | Student's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Student's given name. |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Student's family name. |
 | `date_of_birth` | string (date) | Yes | — | Student date of birth in YYYY-MM-DD format.; Example: `2018-04-12` |
 | `gender` | string | Yes | Min length: `1`; Max length: `20` | Gender value recorded for the student (male, female, or other). |
 | `email` | anyOf: string (email), null | No | — | Optional student or guardian email address. |
-| `phone` | anyOf: string, null | No | — | Optional student or guardian phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Optional student or guardian phone number. |
 | `current_class_id` | anyOf: integer, null | No | — | Optional ID of the student's current class.; Example: `1` |
+| `stream` | anyOf: string, null | No | — | Academic stream for grade 11 or 12: science, commerce, or humanities. |
 
 ### `StudentMarkInput`
 
@@ -8560,13 +8904,14 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | anyOf: string, null | No | — | Updated given name. |
-| `last_name` | anyOf: string, null | No | — | Updated family name. |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated given name. |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated family name. |
 | `date_of_birth` | anyOf: string (date), null | No | — | Updated date of birth (YYYY-MM-DD).; Example: `2018-04-12` |
 | `gender` | anyOf: string, null | No | — | Updated gender value (male, female, or other). |
 | `email` | anyOf: string (email), null | No | — | Updated student or guardian email. |
-| `phone` | anyOf: string, null | No | — | Updated contact phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Updated contact phone number. |
 | `current_class_id` | anyOf: integer, null | No | — | Updated current class ID.; Example: `1` |
+| `stream` | anyOf: string, null | No | — | Academic stream for grade 11 or 12: science, commerce, or humanities. |
 
 ### `SubjectAssignRequest`
 
@@ -8606,6 +8951,15 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 | `max_marks` | anyOf: number, string, null | No | — | — |
 | `passing_marks` | anyOf: number, string, null | No | — | — |
 
+### `TeacherAssignedStudentUpdateRequest`
+
+| Property | Type | Required | Constraints | Description |
+|---|---|---:|---|---|
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `email` | anyOf: string (email), null | No | — | — |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
+
 ### `TeacherClassSubjectAssignRequest`
 
 | Property | Type | Required | Constraints | Description |
@@ -8617,13 +8971,40 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `employee_no` | string | Yes | Min length: `1`; Max length: `50` | Unique employee number.; Example: `EMP-2026-001` |
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | Teacher's given name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | Teacher's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Teacher's given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | Teacher's family name. |
 | `email` | string (email) | Yes | — | Teacher's work email address. |
-| `phone` | string | Yes | Min length: `5`; Max length: `30` | Teacher's contact phone number. |
+| `phone` | string | Yes | Exactly 10 digits | Teacher's contact phone number. |
 | `joining_date` | string (date) | Yes | — | Employment start date (YYYY-MM-DD).; Example: `2026-04-01` |
 | `user_id` | anyOf: integer, null | No | — | Optional existing platform user ID to link. |
+| `initial_password` | anyOf: string, null | No | — | Optional initial password; creates and links a TEACHER login account. |
+| `date_of_birth` | anyOf: string (date), null | No | — | — |
+| `gender` | anyOf: string, null | No | — | — |
+| `alternate_phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
+| `designation` | anyOf: string, null | No | — | — |
+| `department` | anyOf: string, null | No | — | — |
+| `qualification` | anyOf: string, null | No | — | — |
+| `experience_years` | anyOf: number, string, null | No | — | — |
+| `employment_type` | anyOf: string, null | No | — | — |
+| `permanent_address` | anyOf: string, null | No | — | — |
+| `current_address` | anyOf: string, null | No | — | — |
+| `city` | anyOf: string, null | No | — | — |
+| `state` | anyOf: string, null | No | — | — |
+| `postal_code` | anyOf: string, null | No | — | — |
+
+### `TeacherSelfUpdateRequest`
+
+| Property | Type | Required | Constraints | Description |
+|---|---|---:|---|---|
+| `email` | anyOf: string (email), null | No | — | Updated sign-in and work email. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
+| `alternate_phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
+| `current_address` | anyOf: string, null | No | — | — |
+| `permanent_address` | anyOf: string, null | No | — | — |
+| `city` | anyOf: string, null | No | — | — |
+| `state` | anyOf: string, null | No | — | — |
+| `postal_code` | anyOf: string, null | No | — | — |
 
 ### `TeacherStatus`
 
@@ -8633,11 +9014,26 @@ Parent must prove ownership via inquiry_code + email + parent_mobile.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | anyOf: string, null | No | — | Updated given name. |
-| `last_name` | anyOf: string, null | No | — | Updated family name. |
+| `first_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated given name. |
+| `middle_name` | anyOf: string, null | No | Letters and spaces only, when provided | — |
+| `last_name` | anyOf: string, null | No | Letters and spaces only, when provided | Updated family name. |
 | `email` | anyOf: string (email), null | No | — | Updated work email address. |
-| `phone` | anyOf: string, null | No | — | Updated contact phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Updated contact phone number. |
+| `joining_date` | anyOf: string (date), null | No | — | Updated employment start date. |
 | `status` | anyOf: [`TeacherStatus`](#teacherstatus), null | No | — | Employment status: active, inactive, or resigned. |
+| `alternate_phone` | anyOf: string, null | No | Exactly 10 digits, when provided | — |
+| `date_of_birth` | anyOf: string (date), null | No | — | — |
+| `gender` | anyOf: string, null | No | — | — |
+| `designation` | anyOf: string, null | No | — | — |
+| `department` | anyOf: string, null | No | — | — |
+| `qualification` | anyOf: string, null | No | — | — |
+| `experience_years` | anyOf: number, string, null | No | — | — |
+| `employment_type` | anyOf: string, null | No | — | — |
+| `permanent_address` | anyOf: string, null | No | — | — |
+| `current_address` | anyOf: string, null | No | — | — |
+| `city` | anyOf: string, null | No | — | — |
+| `state` | anyOf: string, null | No | — | — |
+| `postal_code` | anyOf: string, null | No | — | — |
 
 ### `TimetableCreateRequest`
 
@@ -8683,10 +9079,10 @@ A limited, applicant-safe dashboard preview of a scheduled interview.
 
 | Property | Type | Required | Constraints | Description |
 |---|---|---:|---|---|
-| `first_name` | string | Yes | Min length: `1`; Max length: `100` | User's given name. |
-| `last_name` | string | Yes | Min length: `1`; Max length: `100` | User's family name. |
+| `first_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | User's given name. |
+| `last_name` | string | Yes | Min length: `1`; Max length: `100`; letters and spaces only | User's family name. |
 | `email` | string | Yes | — | Unique email address used to sign in. |
-| `phone` | anyOf: string, null | No | — | Optional contact phone number. |
+| `phone` | anyOf: string, null | No | Exactly 10 digits, when provided | Optional contact phone number. |
 | `password` | string | Yes | Min length: `8` | Initial password; use at least 8 characters and follow password policy. |
 | `role_codes` | array of string | Yes | Min items: `1` | One or more active role codes to assign. Examples: SUPER_ADMIN, ADMIN, PRINCIPAL, TEACHER, ACCOUNTANT, ADMISSION_OFFICER, STUDENT, PARENT. Use role codes, not numeric role IDs.; Example: `['TEACHER']` |
 

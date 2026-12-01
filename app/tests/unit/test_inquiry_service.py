@@ -19,7 +19,7 @@ def create_sample_inquiry(repo_session):
         father_name="Parent",
         date_of_birth=date(2016, 1, 1),
         gender="male",
-        parent_mobile="03001234567",
+        parent_mobile="0301234567",
         email="parent@test.local",
         address="1 Test Road",
         last_school="Test School",

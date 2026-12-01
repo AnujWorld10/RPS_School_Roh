@@ -5,9 +5,9 @@ import type { SchoolClass } from '@/features/school/school-api'
 import { ClassRecordSelector } from './class-record-selector'
 
 const classes: SchoolClass[] = [
-  { id: 1, class_teacher_id: null, name: 'Grade 5', section: 'A', academic_year: '2026-2027', capacity: 30, status: 'active' },
-  { id: 2, class_teacher_id: null, name: 'Grade 5', section: 'B', academic_year: '2025-2026', capacity: 30, status: 'active' },
-  { id: 3, class_teacher_id: null, name: 'Grade 6', section: null, academic_year: '2026-2027', capacity: 30, status: 'active' },
+  { id: 1, class_teacher_id: null, name: 'Grade 5', section: 'A', academic_year: '2026-2027', grading_scale_code: 'DEFAULT', capacity: 30, status: 'active' },
+  { id: 2, class_teacher_id: null, name: 'Grade 5', section: 'B', academic_year: '2025-2026', grading_scale_code: 'DEFAULT', capacity: 30, status: 'active' },
+  { id: 3, class_teacher_id: null, name: 'Grade 6', section: null, academic_year: '2026-2027', grading_scale_code: 'DEFAULT', capacity: 30, status: 'active' },
 ]
 
 describe('ClassRecordSelector', () => {

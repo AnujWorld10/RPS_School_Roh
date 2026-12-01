@@ -18,18 +18,25 @@ import { PageHeader } from '@/components/ui/page-header'
 import { SearchField } from '@/components/ui/search-field'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api/api-error'
+import { seniorGradeForClassName } from '@/lib/academic-levels'
+import {
+  personNamePattern,
+  personNameValidationMessage,
+  tenDigitPhonePattern,
+  tenDigitPhoneValidationMessage,
+} from '@/lib/validation'
 import { useAuth } from '@/features/auth/auth-context'
 import { schoolApi, type Student } from '@/features/school/school-api'
 
 const pageSize = 10
 const studentSchema = z.object({
   admission_no: z.string().trim().max(50),
-  first_name: z.string().trim().min(1).max(100),
-  last_name: z.string().trim().min(1).max(100),
+  first_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
+  last_name: z.string().trim().min(1).max(100).regex(personNamePattern, personNameValidationMessage),
   date_of_birth: z.string().min(1),
   gender: z.enum(['male', 'female', 'other']),
   email: z.union([z.literal(''), z.string().email()]),
-  phone: z.string().trim().max(30),
+  phone: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage),
 })
 
 type StudentFormValues = z.infer<typeof studentSchema>
@@ -212,6 +219,7 @@ function StudentDetailsDialog({
             <div><dt className="text-xs text-slate-500">Email</dt><dd>{detail.email ?? 'Not provided'}</dd></div>
             <div><dt className="text-xs text-slate-500">Phone</dt><dd>{detail.phone ?? 'Not provided'}</dd></div>
             <div><dt className="text-xs text-slate-500">Current class ID</dt><dd>{detail.current_class_id ?? 'Not assigned'}</dd></div>
+            <div><dt className="text-xs text-slate-500">Stream</dt><dd>{detail.stream ?? 'Not assigned'}</dd></div>
             <div><dt className="text-xs text-slate-500">Status</dt><dd><StatusBadge status={detail.status} /></dd></div>
           </dl>
         ) : null}
@@ -247,6 +255,7 @@ function StudentEnrollmentDialog({
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [classId, setClassId] = useState('')
+  const [stream, setStream] = useState<Student['stream']>(null)
   const [nextStatus, setNextStatus] = useState<Student['status'] | ''>('')
   const [reason, setReason] = useState('')
   const [message, setMessage] = useState<string | null>(null)
@@ -273,7 +282,16 @@ function StudentEnrollmentDialog({
       if (!selectedClass || !student) {
         throw new Error('Select an active class before assigning enrollment.')
       }
-      return schoolApi.students.assignClass(student.id, selectedClass.id, selectedClass.academic_year)
+      const seniorGrade = seniorGradeForClassName(selectedClass.name)
+      if (seniorGrade !== null && stream === null) {
+        throw new Error(`Select a stream before assigning grade ${seniorGrade}.`)
+      }
+      return schoolApi.students.assignClass(
+        student.id,
+        selectedClass.id,
+        selectedClass.academic_year,
+        seniorGrade === null ? null : stream,
+      )
     },
     onSuccess: async () => {
       setMessage('Student assigned to the selected class.')
@@ -316,7 +334,8 @@ function StudentEnrollmentDialog({
         <section className="grid gap-3 rounded-lg border border-slate-200 p-4">
           <h3 className="text-sm font-semibold">Current enrollment</h3>
           <p className="text-sm text-slate-600">
-            Current class ID: {currentStudent?.current_class_id ?? 'Not assigned'} · Status: {currentStudent?.status}
+            Current class ID: {currentStudent?.current_class_id ?? 'Not assigned'} ·
+            Stream: {currentStudent?.stream ?? 'Not assigned'} · Status: {currentStudent?.status}
           </p>
           {!canReadClasses ? (
             <p className="text-sm text-slate-600">Class assignment requires the classes.read permission.</p>
@@ -327,13 +346,42 @@ function StudentEnrollmentDialog({
               <ClassRecordSelector
                 classes={activeClassesQuery.data?.items ?? []}
                 labelPrefix="Active class"
-                onChange={(_, schoolClass) => setClassId(schoolClass ? String(schoolClass.id) : '')}
+                onChange={(_, schoolClass) => {
+                  setClassId(schoolClass ? String(schoolClass.id) : '')
+                  setStream(currentStudent?.stream ?? null)
+                }}
               />
+              {selectedClass && seniorGradeForClassName(selectedClass.name) !== null ? (
+                <label className="grid gap-1.5 text-sm font-medium" htmlFor="student-enrollment-stream">
+                  Grade {seniorGradeForClassName(selectedClass.name)} stream
+                  <select
+                    className="h-10 rounded-lg border border-input bg-white px-3"
+                    id="student-enrollment-stream"
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setStream(value === '' ? null : value as Student['stream'])
+                    }}
+                    value={stream ?? ''}
+                  >
+                    <option value="">Select a stream</option>
+                    <option value="science">Science</option>
+                    <option value="commerce">Commerce</option>
+                    <option value="humanities">Humanities</option>
+                  </select>
+                </label>
+              ) : null}
               {selectedClass ? (
                 <p className="text-xs text-slate-500">Academic year sent to the API: {selectedClass.academic_year}</p>
               ) : null}
               <Button
-                disabled={!classId || assignClassMutation.isPending || !student?.id}
+                disabled={
+                  !classId
+                  || assignClassMutation.isPending
+                  || !student?.id
+                  || (selectedClass !== undefined
+                    && seniorGradeForClassName(selectedClass.name) !== null
+                    && stream === null)
+                }
                 onClick={() => {
                   setMessage(null)
                   setErrorMessage(null)
@@ -445,6 +493,7 @@ export function StudentsPage() {
       <span className="font-medium">{student.first_name} {student.last_name}</span>
     ) },
     { id: 'class', header: 'Class ID', cell: (student: Student) => student.current_class_id ?? 'Unassigned' },
+    { id: 'stream', header: 'Stream', cell: (student: Student) => student.stream ?? '—' },
     { id: 'status', header: 'Status', cell: (student: Student) => <StatusBadge status={student.status} /> },
     { id: 'actions', header: 'Actions', cell: (student: Student) => (
       <div className="flex flex-wrap gap-2">

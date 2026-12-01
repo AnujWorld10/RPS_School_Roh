@@ -7,6 +7,7 @@ from app.models.academics import (
     ExaminationSubject,
     GradingRule,
     StudentMark,
+    StudentSubjectResult,
     StudentSubjectSelection,
 )
 from app.models.admission import AdmissionDocument, InquiryAdmission, StudentAdmission
@@ -84,6 +85,7 @@ __all__ = [
     "ExaminationSubject",
     "ExaminationComponent",
     "StudentMark",
+    "StudentSubjectResult",
     "GradingRule",
     "ExaminationResult",
 ]

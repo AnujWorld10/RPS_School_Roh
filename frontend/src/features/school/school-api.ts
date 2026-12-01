@@ -13,26 +13,70 @@ export type Teacher = {
   id: number
   employee_no: string
   first_name: string
+  middle_name: string | null
   last_name: string
   email: string
   phone: string | null
+  alternate_phone: string | null
+  date_of_birth: string | null
+  gender: string | null
+  designation: string | null
+  department: string | null
+  qualification: string | null
+  experience_years: number | string | null
+  employment_type: string | null
+  permanent_address: string | null
+  current_address: string | null
+  city: string | null
+  state: string | null
+  postal_code: string | null
   joining_date: string | null
   status: 'active' | 'inactive' | 'resigned'
 }
 
 export type TeacherCreate = {
-  employee_no: string
   first_name: string
+  middle_name?: string
   last_name: string
   email: string
   phone: string
   joining_date: string
+  user_id?: number
+  initial_password?: string
+  date_of_birth?: string
+  gender?: string
+  alternate_phone?: string
+  designation?: string
+  department?: string
+  qualification?: string
+  experience_years?: number
+  employment_type?: string
+  permanent_address?: string
+  current_address?: string
+  city?: string
+  state?: string
+  postal_code?: string
 }
 
-export type TeacherUpdate = Partial<Pick<
-  Teacher,
-  'first_name' | 'last_name' | 'email' | 'phone' | 'status'
+export type TeacherUpdate = Partial<Omit<Teacher, 'id' | 'employee_no'>>
+
+export type TeacherAssignedStudentUpdate = Partial<Pick<
+  Student,
+  'first_name' | 'last_name' | 'email' | 'phone'
 >>
+
+export type TeacherAssignmentHistory = {
+  assignment_type: 'class_teacher' | 'subject'
+  action: 'assigned' | 'unassigned'
+  class_id: number
+  class_name: string | null
+  section: string | null
+  academic_year: string | null
+  subject_id: number | null
+  subject_name: string | null
+  changed_at: string
+  changed_by: number | null
+}
 
 export type SchoolClass = {
   id: number
@@ -40,6 +84,7 @@ export type SchoolClass = {
   name: string
   section: string | null
   academic_year: string
+  grading_scale_code: string
   capacity: number
   status: 'active' | 'inactive'
 }
@@ -170,6 +215,15 @@ export type AcademicResult = {
   percentage: number
   grade: string
   status: 'PASS' | 'FAIL'
+  subjects: Array<{
+    subject_id: number
+    subject_name: string
+    max_marks: number
+    obtained_marks: number
+    percentage: number
+    grade: string
+    status: 'PASS' | 'FAIL'
+  }>
 }
 
 export type StudentAcademicResult = {
@@ -183,6 +237,15 @@ export type StudentAcademicResult = {
   percentage: number
   grade: string
   status: 'PASS' | 'FAIL'
+  subjects: Array<{
+    subject_id: number
+    subject_name: string
+    max_marks: number
+    obtained_marks: number
+    percentage: number
+    grade: string
+    status: 'PASS' | 'FAIL'
+  }>
   marks: Array<{
     subject_id: number
     subject_name: string
@@ -204,6 +267,7 @@ export type Student = {
   email: string | null
   phone: string | null
   current_class_id: number | null
+  stream: 'science' | 'commerce' | 'humanities' | null
   status: 'prospective' | 'active' | 'inactive' | 'graduated' | 'transferred'
 }
 
@@ -216,6 +280,7 @@ export type StudentCreate = {
   email?: string | null
   phone?: string | null
   current_class_id?: number | null
+  stream?: 'science' | 'commerce' | 'humanities' | null
 }
 
 export type StudentUpdate = Partial<Omit<StudentCreate, 'admission_no' | 'current_class_id'>>
@@ -245,6 +310,32 @@ const listParams = (params: ListParams) => ({
 
 export const schoolApi = {
   teachers: {
+    meProfile() {
+      return requestData<Teacher>({ method: 'GET', url: '/teachers/me/profile' })
+    },
+    updateMeProfile(payload: Partial<Pick<Teacher, 'email' | 'phone' | 'alternate_phone' | 'current_address' | 'permanent_address' | 'city' | 'state' | 'postal_code'>>) {
+      return requestData<Teacher>({ method: 'PUT', url: '/teachers/me/profile', data: payload })
+    },
+    meStudents(params: ListParams) {
+      return requestPaginated<Student>({
+        method: 'GET',
+        url: '/teachers/me/students',
+        params: listParams(params),
+      })
+    },
+    updateMeStudent(id: number, payload: TeacherAssignedStudentUpdate) {
+      return requestData<Student>({
+        method: 'PUT',
+        url: `/teachers/me/students/${id}`,
+        data: payload,
+      })
+    },
+    myAssignmentHistory() {
+      return requestData<TeacherAssignmentHistory[]>({
+        method: 'GET',
+        url: '/teachers/me/assignment-history',
+      })
+    },
     list(params: ListParams, filters: { search?: string; status?: string }) {
       return requestPaginated<Teacher>({
         method: 'GET',
@@ -265,6 +356,12 @@ export const schoolApi = {
       return requestData<TeacherClassSubject[]>({
         method: 'GET',
         url: `/teachers/${id}/class-subjects`,
+      })
+    },
+    assignmentHistory(id: number) {
+      return requestData<TeacherAssignmentHistory[]>({
+        method: 'GET',
+        url: `/teachers/${id}/assignment-history`,
       })
     },
     assignClassSubject(id: number, classId: number, subjectId: number) {
@@ -408,11 +505,16 @@ export const schoolApi = {
         data: { status, reason: reason || null },
       })
     },
-    assignClass(id: number, classId: number, academicYear: string) {
+    assignClass(
+      id: number,
+      classId: number,
+      academicYear: string,
+      stream: Student['stream'] = null,
+    ) {
       return requestData<Student>({
         method: 'PUT',
         url: `/students/${id}/class`,
-        data: { class_id: classId, academic_year: academicYear },
+        data: { class_id: classId, academic_year: academicYear, stream },
       })
     },
     delete(id: number) {
@@ -542,6 +644,13 @@ export const schoolApi = {
       description?: string | null
     }>) {
       return requestData({ method: 'PUT', url: `/academics/grading-scales/${code}`, data: { rules } })
+    },
+    assignGradingScale(classId: number, scaleCode: string) {
+      return requestData<{ class_id: number; scale_code: string }>({
+        method: 'PUT',
+        url: `/academics/classes/${classId}/grading-scale`,
+        data: { scale_code: scaleCode },
+      })
     },
     mySubjects() {
       return requestData<Array<{

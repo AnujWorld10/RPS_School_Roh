@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { CheckCircle2, GraduationCap, Mail, Phone } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { z } from 'zod'
@@ -22,6 +22,13 @@ import {
   type PublicInquiryStatus,
 } from '@/features/admissions/admissions-api'
 import { toApiError } from '@/lib/api/api-error'
+import {
+  personNamePattern,
+  personNameValidationMessage,
+  tenDigitPhonePattern,
+  tenDigitPhoneValidationMessage,
+} from '@/lib/validation'
+import { formatInterviewDate, formatInterviewTime } from '@/lib/school-date-time'
 
 function PublicPortalLayout() {
   const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -81,14 +88,14 @@ function PublicPortalLayout() {
 }
 
 const inquirySchema = z.object({
-  first_name: z.string().trim().min(1, 'Enter the student first name.').max(100),
-  middle_name: z.string().trim().max(100).optional(),
-  last_name: z.string().trim().min(1, 'Enter the student last name.').max(100),
+  first_name: z.string().trim().min(1, 'Enter the student first name.').max(100).regex(personNamePattern, personNameValidationMessage),
+  middle_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  last_name: z.string().trim().min(1, 'Enter the student last name.').max(100).regex(personNamePattern, personNameValidationMessage),
   gender: z.enum(['male', 'female', 'other']),
-  father_name: z.string().trim().min(1, 'Enter a parent or guardian name.').max(200),
-  dob: z.iso.date().refine((value) => value <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future.'),
-  student_mobile: z.string().trim().max(30).optional(),
-  parent_mobile: z.string().trim().min(5, 'Enter a valid parent mobile number.').max(30),
+  father_name: z.string().trim().min(1, 'Enter a parent or guardian name.').max(200).regex(personNamePattern, personNameValidationMessage),
+  date_of_birth: z.iso.date().refine((value) => value <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future.'),
+  student_mobile: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage).optional(),
+  parent_mobile: z.string().trim().regex(tenDigitPhonePattern, 'Enter a 10-digit parent mobile number.'),
   email: z.string().trim().email('Enter a valid parent email address.'),
   address: z.string().trim().min(5, 'Enter an address of at least 5 characters.'),
   last_school: z.string().trim().min(1, 'Enter the last school attended.').max(255),
@@ -104,7 +111,7 @@ const initialInquiryValues: InquiryValues = {
   last_name: '',
   gender: 'male',
   father_name: '',
-  dob: '',
+  date_of_birth: '',
   student_mobile: '',
   parent_mobile: '',
   email: '',
@@ -230,14 +237,14 @@ export function PublicInquiryPage() {
             <FormField error={form.formState.errors.father_name?.message} label="Parent or guardian name" required>
               {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...form.register('father_name')} />}
             </FormField>
-            <FormField error={form.formState.errors.dob?.message} label="Date of birth" required>
-              {({ id, describedBy }) => <Input id={id} max={new Date().toISOString().slice(0, 10)} type="date" aria-describedby={describedBy} {...form.register('dob')} />}
+            <FormField error={form.formState.errors.date_of_birth?.message} label="Date of birth" required>
+              {({ id, describedBy }) => <Input id={id} max={new Date().toISOString().slice(0, 10)} type="date" aria-describedby={describedBy} {...form.register('date_of_birth')} />}
             </FormField>
             <FormField error={form.formState.errors.parent_mobile?.message} label="Parent mobile" required description="Used with the inquiry code to verify access to this application.">
-              {({ id, describedBy }) => <Input id={id} type="tel" autoComplete="tel" aria-describedby={describedBy} {...form.register('parent_mobile')} />}
+              {({ id, describedBy }) => <Input id={id} inputMode="numeric" maxLength={10} type="tel" autoComplete="tel" aria-describedby={describedBy} {...form.register('parent_mobile')} />}
             </FormField>
             <FormField error={form.formState.errors.student_mobile?.message} label="Student mobile">
-              {({ id, describedBy }) => <Input id={id} type="tel" aria-describedby={describedBy} {...form.register('student_mobile')} />}
+              {({ id, describedBy }) => <Input id={id} inputMode="numeric" maxLength={10} type="tel" aria-describedby={describedBy} {...form.register('student_mobile')} />}
             </FormField>
             <FormField error={form.formState.errors.email?.message} label="Parent email" required description="Use this same email for status checks and updates.">
               {({ id, describedBy }) => <Input id={id} type="email" autoComplete="email" aria-describedby={describedBy} {...form.register('email')} />}
@@ -296,7 +303,7 @@ export function PublicInquiryPage() {
 const credentialsSchema = z.object({
   inquiry_code: z.string().trim().min(5).max(20),
   email: z.string().trim().email('Enter the email used on the inquiry.'),
-  parent_mobile: z.string().trim().min(5).max(30),
+  parent_mobile: z.string().trim().regex(tenDigitPhonePattern, 'Enter a 10-digit parent mobile number.'),
 })
 
 type Credentials = z.infer<typeof credentialsSchema>
@@ -424,30 +431,54 @@ function PublicAdmissionDocumentUploads({
 function InquiryProgress({
   status,
   credentials,
+  isRefreshing,
   onRefresh,
 }: {
   status: PublicInquiryStatus
   credentials: Credentials
+  isRefreshing: boolean
   onRefresh: () => void
 }) {
   const [letterError, setLetterError] = useState<string | null>(null)
-  const letterMutation = useMutation({
+  const [letterUrl, setLetterUrl] = useState<string | null>(null)
+  const [showLetterPreview, setShowLetterPreview] = useState(false)
+  useEffect(() => () => {
+    if (letterUrl) URL.revokeObjectURL(letterUrl)
+  }, [letterUrl])
+  const letterMutation = useMutation<Blob, unknown, 'view' | 'download'>({
     mutationFn: () => admissionsApi.public.downloadAdmissionLetter(
       credentials.inquiry_code,
       credentials.email,
       credentials.parent_mobile,
     ),
-    onSuccess: (blob) => {
+    onSuccess: (blob, action) => {
       const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${status.admission?.student_code ?? 'RPS'}-admission.pdf`
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setLetterUrl(url)
+      setShowLetterPreview(action === 'view')
+      if (action === 'download') {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `${status.admission?.student_code ?? 'RPS'}-admission.pdf`
+        link.click()
+      }
       setLetterError(null)
     },
     onError: (error) => setLetterError(toApiError(error).message),
   })
+  const handleLetterAction = (action: 'view' | 'download') => {
+    if (!letterUrl) {
+      letterMutation.mutate(action)
+      return
+    }
+    if (action === 'view') {
+      setShowLetterPreview(true)
+      return
+    }
+    const link = document.createElement('a')
+    link.href = letterUrl
+    link.download = `${status.admission?.student_code ?? 'RPS'}-admission.pdf`
+    link.click()
+  }
   return (
     <Card>
       <CardHeader>
@@ -461,7 +492,7 @@ function InquiryProgress({
         {status.latest_interview ? (
           <section className="grid gap-1 text-sm">
             <h2 className="font-semibold">Latest interview</h2>
-            <p>{status.latest_interview.schedule_date} at {status.latest_interview.schedule_time} · {status.latest_interview.mode}</p>
+            <p>{formatInterviewDate(status.latest_interview.schedule_date)} at {formatInterviewTime(status.latest_interview.schedule_time)} · {status.latest_interview.mode}</p>
             <p>{status.latest_interview.location} · Result: {status.latest_interview.result}</p>
           </section>
         ) : null}
@@ -505,16 +536,47 @@ function InquiryProgress({
             <Button
               className="w-fit"
               disabled={letterMutation.isPending}
-              onClick={() => letterMutation.mutate()}
+              onClick={() => handleLetterAction('download')}
               type="button"
             >
               {letterMutation.isPending ? 'Preparing admission letter…' : 'Download admission letter (PDF)'}
             </Button>
+            <Button
+              className="w-fit"
+              disabled={letterMutation.isPending}
+              onClick={() => handleLetterAction('view')}
+              type="button"
+              variant="outline"
+            >
+              {letterMutation.isPending ? 'Preparing admission letter…' : 'View / print admission letter'}
+            </Button>
+            {showLetterPreview && letterUrl ? (
+              <div className="grid gap-2">
+                <iframe
+                  className="h-[70vh] min-h-96 w-full rounded-md border border-slate-200"
+                  src={letterUrl}
+                  title="Admission letter PDF preview"
+                />
+                <a
+                  className="w-fit text-sm font-medium text-teal-800 underline-offset-4 hover:underline"
+                  href={letterUrl}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Open PDF in a new tab to print
+                </a>
+              </div>
+            ) : null}
             {letterError ? <ErrorState title="Admission letter unavailable" description={letterError} /> : null}
           </div>
         ) : null}
         <section className="grid gap-2">
-          <h2 className="font-semibold">Status history</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Status history</h2>
+            <Button disabled={isRefreshing} onClick={onRefresh} size="sm" type="button" variant="outline">
+              {isRefreshing ? 'Refreshing…' : 'Refresh inquiry history'}
+            </Button>
+          </div>
           {status.status_timeline.length ? (
             <ol className="grid gap-2">
               {status.status_timeline.map((entry) => (
@@ -535,6 +597,14 @@ function InquiryProgress({
             <Link className="text-sm font-medium text-teal-800 underline-offset-4 hover:underline" to="/application/submit">Continue to admission application</Link>
           ) : null}
         </div>
+        <section className="grid gap-1 border-t border-slate-200 pt-4 text-sm">
+          <h2 className="font-semibold">Need more information or have a question?</h2>
+          <p>Please contact our administrative team:</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <a className="font-semibold text-teal-800 hover:text-teal-950" href="tel:+918967558216">+91 8967558216</a>
+            <a className="font-semibold text-teal-800 hover:text-teal-950" href="mailto:rpsschoolroh@gmail.com">rpsschoolroh@gmail.com</a>
+          </div>
+        </section>
       </CardContent>
     </Card>
   )
@@ -574,6 +644,7 @@ export function PublicInquiryStatusPage() {
       {statusMutation.data && credentials ? (
         <InquiryProgress
           credentials={credentials}
+          isRefreshing={statusMutation.isPending}
           onRefresh={() => statusMutation.mutate(credentials)}
           status={statusMutation.data}
         />
@@ -583,13 +654,13 @@ export function PublicInquiryStatusPage() {
 }
 
 const inquiryUpdateSchema = credentialsSchema.extend({
-  first_name: z.string().trim().max(100).optional(),
-  middle_name: z.string().trim().max(100).optional(),
-  last_name: z.string().trim().max(100).optional(),
+  first_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  middle_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  last_name: z.string().trim().max(100).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
   gender: z.enum(['', 'male', 'female', 'other']),
-  father_name: z.string().trim().max(200).optional(),
-  dob: z.union([z.literal(''), z.iso.date()]),
-  student_mobile: z.string().trim().max(30).optional(),
+  father_name: z.string().trim().max(200).refine((value) => !value || personNamePattern.test(value), personNameValidationMessage).optional(),
+  date_of_birth: z.union([z.literal(''), z.iso.date()]),
+  student_mobile: z.string().trim().refine((value) => !value || tenDigitPhonePattern.test(value), tenDigitPhoneValidationMessage).optional(),
   address: z.string().optional(),
   last_school: z.string().trim().max(255).optional(),
   current_class: z.string().trim().max(100).optional(),
@@ -598,7 +669,7 @@ const inquiryUpdateSchema = credentialsSchema.extend({
 }).refine(
   (values) => [
     values.first_name, values.middle_name, values.last_name, values.gender, values.father_name,
-    values.dob, values.student_mobile, values.address, values.last_school, values.current_class,
+    values.date_of_birth, values.student_mobile, values.address, values.last_school, values.current_class,
     values.admission_for_class, values.last_school_percentage,
   ].some((value) => value !== undefined && value !== ''),
   { message: 'Enter at least one inquiry detail to update.', path: ['first_name'] },
@@ -613,7 +684,7 @@ const inquiryUpdateFieldLabels: { key: keyof InquiryUpdateValues; label: string 
   { key: 'last_name', label: 'Student last name' },
   { key: 'gender', label: 'Gender' },
   { key: 'father_name', label: 'Parent or guardian name' },
-  { key: 'dob', label: 'Date of birth' },
+  { key: 'date_of_birth', label: 'Date of birth' },
   { key: 'student_mobile', label: 'Student mobile' },
   { key: 'address', label: 'Residential address' },
   { key: 'last_school', label: 'Last school attended' },
@@ -631,7 +702,7 @@ const blankUpdateValues: InquiryUpdateInput = {
   last_name: '',
   gender: '',
   father_name: '',
-  dob: '',
+  date_of_birth: '',
   student_mobile: '',
   address: '',
   last_school: '',
@@ -655,7 +726,7 @@ export function PublicInquiryUpdatePage() {
       ...(values.last_name ? { last_name: values.last_name } : {}),
       ...(values.gender !== '' ? { gender: values.gender } : {}),
       ...(values.father_name ? { father_name: values.father_name } : {}),
-      ...(values.dob ? { dob: values.dob } : {}),
+      ...(values.date_of_birth ? { date_of_birth: values.date_of_birth } : {}),
       ...(values.student_mobile ? { student_mobile: values.student_mobile } : {}),
       ...(values.address ? { address: values.address } : {}),
       ...(values.last_school ? { last_school: values.last_school } : {}),
@@ -774,8 +845,8 @@ export function PublicInquiryUpdatePage() {
             <FormField error={form.formState.errors.father_name?.message} label="Parent or guardian name">
               {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...form.register('father_name')} />}
             </FormField>
-            <FormField error={form.formState.errors.dob?.message} label="Date of birth">
-              {({ id, describedBy }) => <Input id={id} type="date" aria-describedby={describedBy} {...form.register('dob')} />}
+            <FormField error={form.formState.errors.date_of_birth?.message} label="Date of birth">
+              {({ id, describedBy }) => <Input id={id} type="date" aria-describedby={describedBy} {...form.register('date_of_birth')} />}
             </FormField>
             <FormField error={form.formState.errors.student_mobile?.message} label="Student mobile">
               {({ id, describedBy }) => <Input id={id} type="tel" aria-describedby={describedBy} {...form.register('student_mobile')} />}
@@ -824,6 +895,11 @@ const admissionDetailsSchema = z.object({
 type AdmissionDetails = z.infer<typeof admissionDetailsSchema>
 
 function classGradeNumber(className: string) {
+  const normalized = className.trim()
+  if (/^\d{1,2}$/.test(normalized)) {
+    const grade = Number(normalized)
+    return grade >= 1 && grade <= 12 ? grade : null
+  }
   const match = className.match(/(?:grade|class)\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)?\s*(?:grade|class)/i)
   const grade = Number(match?.[1] ?? match?.[2])
   return Number.isInteger(grade) && grade >= 1 && grade <= 12 ? grade : null

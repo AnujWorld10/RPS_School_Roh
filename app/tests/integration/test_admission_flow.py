@@ -8,14 +8,14 @@ def get_unique_admission_payload(suffix=""):
     if not suffix:
         suffix = f"{time_ns() % 10_000_000:07d}"
     return {
-        "first_name": f"John{suffix}",
+        "first_name": "John",
         "middle_name": "Paul",
-        "last_name": f"Smith{suffix}",
+        "last_name": "Smith",
         "gender": "male",
-        "father_name": f"Robert{suffix}",
+        "father_name": "Robert",
         "dob": "2016-05-15",
-        "student_mobile": f"+9198765{suffix}",
-        "parent_mobile": f"+9191234{suffix}",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": f"parent.john{suffix}@example.com",
         "address": "456 Oak Lane, City",
         "last_school": "ABC Public School",
@@ -186,7 +186,7 @@ def test_admission_submission_with_wrong_mobile_fails(client):
         data={
             "inquiry_code": inquiry_code,
             "email": payload["email"],
-            "parent_mobile": "+911111111111",  # Mismatch
+            "parent_mobile": "9000000000",  # Mismatch
             "class_id": 1,
             "academic_year": "2024-2025",
         },

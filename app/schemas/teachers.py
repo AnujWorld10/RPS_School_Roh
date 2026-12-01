@@ -10,24 +10,19 @@ from app.models.enums import (
     TeacherStatus,
 )
 from app.schemas.common import ORMModel
+from app.schemas.validators import normalize_person_name, validate_ten_digit_phone
 
 
 class TeacherCreateRequest(BaseModel):
-    employee_no: str = Field(
-        ...,
-        min_length=1,
-        max_length=50,
-        description="Unique employee number.",
-        examples=["EMP-2026-001"],
-    )
     first_name: str = Field(..., min_length=1, max_length=100, description="Teacher's given name.")
+    middle_name: str | None = Field(default=None, max_length=100)
     last_name: str = Field(..., min_length=1, max_length=100, description="Teacher's family name.")
     email: EmailStr = Field(..., description="Teacher's work email address.")
     phone: str = Field(
         ...,
-        min_length=5,
-        max_length=30,
-        description="Teacher's contact phone number.",
+        min_length=10,
+        max_length=10,
+        description="Teacher's contact phone number; exactly 10 digits.",
     )
     joining_date: date = Field(
         ..., description="Employment start date (YYYY-MM-DD).", examples=["2026-04-01"]
@@ -35,26 +30,136 @@ class TeacherCreateRequest(BaseModel):
     user_id: int | None = Field(
         default=None, gt=0, description="Optional existing platform user ID to link."
     )
+    initial_password: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=128,
+        description="Optional initial password; creates and links a TEACHER login account.",
+    )
+    date_of_birth: date | None = None
+    gender: str | None = Field(default=None, max_length=30)
+    alternate_phone: str | None = Field(default=None, min_length=10, max_length=10)
+    designation: str | None = Field(default=None, max_length=100)
+    department: str | None = Field(default=None, max_length=100)
+    qualification: str | None = Field(default=None, max_length=255)
+    experience_years: Decimal | None = Field(default=None, ge=0, max_digits=4, decimal_places=1)
+    employment_type: str | None = Field(default=None, max_length=30)
+    permanent_address: str | None = None
+    current_address: str | None = None
+    city: str | None = Field(default=None, max_length=100)
+    state: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, max_length=20)
 
-    @field_validator("employee_no", "first_name", "last_name", "phone", mode="before")
+    @field_validator(
+        "designation",
+        "department",
+        "qualification",
+        "employment_type",
+        "permanent_address",
+        "current_address",
+        "city",
+        "state",
+        "postal_code",
+        mode="before",
+    )
     @classmethod
     def strip_strings(cls, value: str | None) -> str | None:
         if isinstance(value, str):
             return value.strip()
         return value
 
+    @field_validator("first_name", "middle_name", "last_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", "alternate_phone", mode="before")
+    @classmethod
+    def validate_phone_numbers(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
+
+    @model_validator(mode="after")
+    def validate_login_options(self) -> "TeacherCreateRequest":
+        if self.user_id is not None and self.initial_password is not None:
+            raise ValueError("Provide either an existing user_id or an initial_password, not both")
+        return self
+
 
 class TeacherUpdateRequest(BaseModel):
-    first_name: str | None = Field(default=None, description="Updated given name.")
-    last_name: str | None = Field(default=None, description="Updated family name.")
+    first_name: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Updated given name."
+    )
+    middle_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Updated family name."
+    )
     email: EmailStr | None = Field(
         default=None,
         description="Updated work email address.",
     )
-    phone: str | None = Field(default=None, description="Updated contact phone number.")
+    phone: str | None = Field(
+        default=None,
+        min_length=10,
+        max_length=10,
+        description="Updated contact phone number; exactly 10 digits.",
+    )
+    joining_date: date | None = Field(default=None, description="Updated employment start date.")
     status: TeacherStatus | None = Field(
         default=None, description="Employment status: active, inactive, or resigned."
     )
+    alternate_phone: str | None = Field(default=None, min_length=10, max_length=10)
+    date_of_birth: date | None = None
+    gender: str | None = Field(default=None, max_length=30)
+    designation: str | None = Field(default=None, max_length=100)
+    department: str | None = Field(default=None, max_length=100)
+    qualification: str | None = Field(default=None, max_length=255)
+    experience_years: Decimal | None = Field(default=None, ge=0, max_digits=4, decimal_places=1)
+    employment_type: str | None = Field(default=None, max_length=30)
+    permanent_address: str | None = None
+    current_address: str | None = None
+    city: str | None = Field(default=None, max_length=100)
+    state: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, max_length=20)
+
+    @field_validator("first_name", "middle_name", "last_name", mode="before")
+    @classmethod
+    def validate_person_names(cls, value: object) -> str | None:
+        return normalize_person_name(value)
+
+    @field_validator("phone", "alternate_phone", mode="before")
+    @classmethod
+    def validate_phone_numbers(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
+
+
+class TeacherSelfUpdateRequest(BaseModel):
+    email: EmailStr | None = Field(default=None, description="Updated sign-in and work email.")
+    phone: str | None = Field(default=None, min_length=10, max_length=10)
+    alternate_phone: str | None = Field(default=None, min_length=10, max_length=10)
+    current_address: str | None = None
+    permanent_address: str | None = None
+    city: str | None = Field(default=None, max_length=100)
+    state: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, max_length=20)
+
+    @field_validator(
+        "current_address",
+        "permanent_address",
+        "city",
+        "state",
+        "postal_code",
+        mode="before",
+    )
+    @classmethod
+    def strip_profile_strings(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("phone", "alternate_phone", mode="before")
+    @classmethod
+    def validate_phone_numbers(cls, value: object) -> str | None:
+        return validate_ten_digit_phone(value)
 
 
 class SubjectAssignRequest(BaseModel):
@@ -124,11 +229,27 @@ class SalaryPaymentCreateRequest(BaseModel):
 
 class TeacherResponse(ORMModel):
     id: int = Field(..., description="Internal teacher ID.")
-    employee_no: str = Field(..., description="Unique employee number.", examples=["EMP-2026-001"])
+    employee_no: str = Field(
+        ..., description="System-generated employee number.", examples=["RPS-TCH-00001"]
+    )
     first_name: str = Field(..., description="Teacher's given name.")
+    middle_name: str | None
     last_name: str = Field(..., description="Teacher's family name.")
     email: str = Field(..., description="Teacher's work email address.")
     phone: str | None = Field(..., description="Contact phone, if available.")
+    alternate_phone: str | None
+    date_of_birth: date | None
+    gender: str | None
+    designation: str | None
+    department: str | None
+    qualification: str | None
+    experience_years: Decimal | None
+    employment_type: str | None
+    permanent_address: str | None
+    current_address: str | None
+    city: str | None
+    state: str | None
+    postal_code: str | None
     joining_date: date | None = Field(
         ..., description="Employment start date, if recorded.", examples=["2026-04-01"]
     )

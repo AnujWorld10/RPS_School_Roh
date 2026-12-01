@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { schoolApi } from '@/features/school/school-api'
 import { toApiError } from '@/lib/api/api-error'
+import { seniorGradeForClassName } from '@/lib/academic-levels'
 import { useAuth } from '@/features/auth/auth-context'
 
 const pageSize = 10
@@ -248,6 +249,7 @@ function AdmissionDetailDialog({
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [enrollmentSection, setEnrollmentSection] = useState('')
   const [enrollmentAcademicYear, setEnrollmentAcademicYear] = useState('')
+  const [enrollmentStream, setEnrollmentStream] = useState<'science' | 'commerce' | 'humanities' | null>(null)
   const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false)
   const enabled = open && admissionId !== null
   const admissionQuery = useQuery({
@@ -303,7 +305,15 @@ function AdmissionDetailDialog({
     mutationFn: () => {
       if (admissionId === null) throw new Error('Select an admission first.')
       if (!selectedEnrollmentClass) throw new Error('Select a section and academic year for enrollment.')
-      return admissionsApi.admissions.enroll(admissionId, selectedEnrollmentClass.id)
+      const seniorGrade = seniorGradeForClassName(selectedEnrollmentClass.name)
+      if (seniorGrade !== null && enrollmentStream === null) {
+        throw new Error(`Select a stream before enrolling into grade ${seniorGrade}.`)
+      }
+      return admissionsApi.admissions.enroll(
+        admissionId,
+        selectedEnrollmentClass.id,
+        seniorGrade === null ? null : enrollmentStream,
+      )
     },
     onSuccess: async (result) => {
       setSuccessMessage(`Enrolled ${result.student_code}; roll number ${result.roll_number}.`)
@@ -379,6 +389,7 @@ function AdmissionDetailDialog({
                     onClick={() => {
                       setEnrollmentSection('')
                       setEnrollmentAcademicYear('')
+                      setEnrollmentStream(null)
                       setEnrollmentDialogOpen(true)
                     }}
                     type="button"
@@ -432,13 +443,40 @@ function AdmissionDetailDialog({
                           </label>
                         </div>
                       ) : <p className="text-sm text-amber-800">No active classes are available for this grade.</p>}
+                      {selectedEnrollmentClass && seniorGradeForClassName(selectedEnrollmentClass.name) !== null ? (
+                        <label className="grid gap-2 text-sm font-medium">
+                          Grade {seniorGradeForClassName(selectedEnrollmentClass.name)} stream
+                          <select
+                            className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+                            onChange={(event) => {
+                              const value = event.target.value
+                              setEnrollmentStream(
+                                value === '' ? null : value as 'science' | 'commerce' | 'humanities',
+                              )
+                            }}
+                            value={enrollmentStream ?? ''}
+                          >
+                            <option value="">Select a stream</option>
+                            <option value="science">Science</option>
+                            <option value="commerce">Commerce</option>
+                            <option value="humanities">Humanities</option>
+                          </select>
+                        </label>
+                      ) : null}
                       {enrollmentMutation.error ? <ErrorState title="Enrollment failed" description={toApiError(enrollmentMutation.error).message} /> : null}
                       <DialogFooter>
                         <Button onClick={() => setEnrollmentDialogOpen(false)} type="button" variant="outline">
                           Cancel
                         </Button>
                         <Button
-                          disabled={!selectedEnrollmentClass || enrollmentMutation.isPending || !documentsVerified}
+                          disabled={
+                            !selectedEnrollmentClass
+                            || enrollmentMutation.isPending
+                            || !documentsVerified
+                            || (selectedEnrollmentClass !== undefined
+                              && seniorGradeForClassName(selectedEnrollmentClass.name) !== null
+                              && enrollmentStream === null)
+                          }
                           onClick={() => enrollmentMutation.mutate()}
                           type="button"
                         >

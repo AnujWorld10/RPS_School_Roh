@@ -148,11 +148,12 @@ describe('admission lifecycle pages', () => {
       section: 'B',
       academic_year: '2025-2026',
       roll_number: 1,
+      stream: null,
     })
     vi.spyOn(schoolApi.classes, 'list').mockResolvedValue({
       items: [
-        { id: 2, class_teacher_id: null, name: '5th Grade', section: 'A', academic_year: '2026-2027', capacity: 40, status: 'active' },
-        { id: 9, class_teacher_id: null, name: '5th Grade', section: 'B', academic_year: '2025-2026', capacity: 40, status: 'active' },
+        { id: 2, class_teacher_id: null, name: '5th Grade', section: 'A', academic_year: '2026-2027', grading_scale_code: 'DEFAULT', capacity: 40, status: 'active' },
+        { id: 9, class_teacher_id: null, name: '5th Grade', section: 'B', academic_year: '2025-2026', grading_scale_code: 'DEFAULT', capacity: 40, status: 'active' },
       ],
       pagination: { page: 1, limit: 100, total_records: 2, total_pages: 1 },
     })
@@ -168,7 +169,7 @@ describe('admission lifecycle pages', () => {
     await user.selectOptions(sectionSelect, 'B')
     await user.click(screen.getByRole('button', { name: 'Confirm enrollment' }))
 
-    await waitFor(() => expect(enroll).toHaveBeenCalledWith(admission.id, 9))
+    await waitFor(() => expect(enroll).toHaveBeenCalledWith(admission.id, 9, null))
   })
 
   it('rejects a future inquiry date of birth before sending the request', async () => {
@@ -192,7 +193,7 @@ describe('admission lifecycle pages', () => {
     const dateOfBirth = screen.getByLabelText(/Date of birth/)
     expect(dateOfBirth).toHaveAttribute('max', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
     fireEvent.change(dateOfBirth, { target: { value: '2999-01-01' } })
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
     await user.type(screen.getByLabelText(/Residential address/), '12 North School Road')
     await user.type(screen.getByLabelText(/Last school/), 'Example Primary')
@@ -229,7 +230,7 @@ describe('admission lifecycle pages', () => {
     await user.selectOptions(screen.getByLabelText(/Gender/), 'female')
     await user.type(screen.getByLabelText(/Parent or guardian name/), 'Morgan Example')
     await user.type(screen.getByLabelText(/Date of birth/), '2016-03-12')
-    await user.type(screen.getByLabelText(/Parent mobile/), '+15555550112')
+    await user.type(screen.getByLabelText(/Parent mobile/), '9876543210')
     await user.type(screen.getByLabelText(/Parent email/), 'parent@example.com')
     await user.type(screen.getByLabelText(/Residential address/), '12 North School Road')
     await user.type(screen.getByLabelText(/Last school/), 'Example Primary')
@@ -238,12 +239,27 @@ describe('admission lifecycle pages', () => {
     await user.click(screen.getByRole('button', { name: 'Submit inquiry' }))
 
     expect(await screen.findByText(/possible duplicate inquiry was rejected/)).toBeInTheDocument()
+    expect(admissionsApi.inquiries.create).toHaveBeenCalledWith(expect.objectContaining({
+      date_of_birth: '2016-03-12',
+    }))
     expect(screen.getByLabelText(/Student first name/)).toHaveValue('Taylor')
     expect(screen.getByLabelText(/Parent email/)).toHaveValue('parent@example.com')
   })
 
-  it('schedules an interview only through the selected inquiry workflow', async () => {
+  it.each([
+    { hour: '9', minute: '30', meridiem: 'PM', apiTime: '21:30' },
+    { hour: '12', minute: '05', meridiem: 'AM', apiTime: '00:05' },
+    { hour: '12', minute: '05', meridiem: 'PM', apiTime: '12:05' },
+  ])('schedules an interview with the selected dropdown time ($hour:$minute $meridiem)', async ({
+    hour,
+    minute,
+    meridiem,
+    apiTime,
+  }) => {
     const user = userEvent.setup()
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const scheduleDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
     vi.spyOn(admissionsApi.inquiries, 'list').mockResolvedValue({
       items: [inquiry],
       pagination: { page: 1, limit: 10, total_records: 1, total_pages: 1 },
@@ -265,18 +281,53 @@ describe('admission lifecycle pages', () => {
     await user.click(await screen.findByRole('button', { name: 'View interviews' }))
     await screen.findByRole('heading', { name: /INQ202600008/ })
     await user.click(screen.getByRole('button', { name: 'Schedule interview' }))
-    await user.type(screen.getByLabelText(/Interview date/), '2026-11-06')
-    await user.type(screen.getByLabelText(/Interview start time/), '10:00')
+    await user.type(screen.getByLabelText(/Interview date/), scheduleDate)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Interview hour' }), hour)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Interview minute' }), minute)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'AM or PM' }), meridiem)
     await user.type(screen.getByLabelText(/Location or meeting details/), 'Room 4')
     await user.click(screen.getByRole('button', { name: 'Schedule interview' }))
 
     await waitFor(() => expect(schedule).toHaveBeenCalledWith(inquiry.id, {
-      schedule_date: '2026-11-06',
-      schedule_time: '10:00',
+      schedule_date: scheduleDate,
+      schedule_time: apiTime,
       location: 'Room 4',
       mode: 'OFFLINE',
       remarks: undefined,
     }))
+  })
+
+  it('rejects a past interview time before calling the API', async () => {
+    const user = userEvent.setup()
+    const past = new Date(Date.now() - 10 * 60 * 1000)
+    const scheduleDate = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, '0')}-${String(past.getDate()).padStart(2, '0')}`
+    const pastHour = String(past.getHours() % 12 || 12)
+    const pastMinute = String(past.getMinutes()).padStart(2, '0')
+    const pastMeridiem = past.getHours() < 12 ? 'AM' : 'PM'
+    vi.spyOn(admissionsApi.inquiries, 'list').mockResolvedValue({
+      items: [inquiry],
+      pagination: { page: 1, limit: 10, total_records: 1, total_pages: 1 },
+    })
+    vi.spyOn(admissionsApi.inquiries, 'get').mockResolvedValue(inquiry)
+    vi.spyOn(admissionsApi.interviews, 'listForInquiry').mockResolvedValue([])
+    const schedule = vi.spyOn(admissionsApi.interviews, 'schedule').mockResolvedValue(interview)
+    vi.spyOn(schoolApi.teachers, 'list').mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 100, total_records: 0, total_pages: 0 },
+    })
+    renderWithAuth(<InterviewsPage />, ['inquiries.read', 'interviews.read', 'interviews.schedule'])
+
+    await user.click(await screen.findByRole('button', { name: 'View interviews' }))
+    await user.click(await screen.findByRole('button', { name: 'Schedule interview' }))
+    await user.type(screen.getByLabelText(/Interview date/), scheduleDate)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Interview hour' }), pastHour)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Interview minute' }), pastMinute)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'AM or PM' }), pastMeridiem)
+    await user.type(screen.getByLabelText(/Location or meeting details/), 'Room 4')
+    await user.click(screen.getByRole('button', { name: 'Schedule interview' }))
+
+    expect(await screen.findByText('Interview date and time cannot be in the past.')).toBeInTheDocument()
+    expect(schedule).not.toHaveBeenCalled()
   })
 
   it('explains inquiry history and lets staff assign a grade, section, and academic year', async () => {
@@ -301,7 +352,7 @@ describe('admission lifecycle pages', () => {
     const updateStaff = vi.spyOn(admissionsApi.inquiries, 'updateStaff').mockResolvedValue(pendingInquiry)
     vi.spyOn(schoolApi.classes, 'list').mockResolvedValue({
       items: [
-        { id: 23, class_teacher_id: null, name: '5th Grade', section: 'B', academic_year: '2026-2027', capacity: 40, status: 'active' },
+        { id: 23, class_teacher_id: null, name: '5th Grade', section: 'B', academic_year: '2026-2027', grading_scale_code: 'DEFAULT', capacity: 40, status: 'active' },
       ],
       pagination: { page: 1, limit: 100, total_records: 1, total_pages: 1 },
     })
@@ -339,6 +390,7 @@ describe('admission lifecycle pages', () => {
     renderWithAuth(<InterviewsPage />, ['inquiries.read', 'interviews.read', 'interviews.update'])
 
     await user.click(await screen.findByRole('button', { name: 'View interviews' }))
+    expect(await screen.findByText(/Friday, 2026-11-06 at 10:00 AM/)).toBeInTheDocument()
     await screen.findByText(/Result: SCHEDULED/)
     await user.click(screen.getByRole('button', { name: 'Record result' }))
     await user.selectOptions(screen.getByLabelText('Result'), 'FAILED')

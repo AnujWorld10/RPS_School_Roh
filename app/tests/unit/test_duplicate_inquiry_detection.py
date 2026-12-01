@@ -29,8 +29,8 @@ class TestDuplicateInquiryDetection:
             gender=Gender.MALE,
             father_name="Mohammed Khan",
             dob=date(2015, 6, 15),
-            student_mobile="03001234567",
-            parent_mobile="03009876543",
+            student_mobile="9876543210",
+            parent_mobile="9123456789",
             email="parent@example.com",
             address="123 Main Street",
             last_school="ABC School",
@@ -78,6 +78,13 @@ class TestDuplicateInquiryDetection:
         )
 
         assert duplicate is not None
+        from unittest.mock import MagicMock
+
+        with pytest.raises(ConflictException):
+            InquiryService(db_session).create_public_inquiry(
+                sample_inquiry_data,
+                MagicMock(),
+            )
         assert duplicate.id == inquiry1.id
         assert duplicate.inquiry_code == inquiry_code
 
@@ -196,8 +203,8 @@ class TestDuplicateInquiryDetection:
 
         assert duplicate is None
 
-    def test_excluded_rejected_status(self, db_session: Session):
-        """Test that REJECTED inquiries are excluded from duplicate detection."""
+    def test_rejected_status_still_blocks_duplicate_inquiry(self, db_session: Session):
+        """A terminal rejected inquiry still blocks another submission for that student."""
         repo = StudentInquiryRepository(db_session)
 
         from app.models.student_inquiry import StudentInquiry
@@ -224,7 +231,7 @@ class TestDuplicateInquiryDetection:
         )
         db_session.commit()
 
-        # Check for duplicate - should NOT find it because it's REJECTED
+        # Legacy terminal records may have a null duplicate key.
         duplicate = repo.find_duplicate_inquiry(
             first_name="Ahmed",
             last_name="Khan",
@@ -232,10 +239,10 @@ class TestDuplicateInquiryDetection:
             date_of_birth=date(2015, 6, 15),
         )
 
-        assert duplicate is None
+        assert duplicate is not None
 
-    def test_excluded_interview_fail_status(self, db_session: Session):
-        """Test that INTERVIEW_FAIL inquiries are excluded from duplicate detection."""
+    def test_interview_fail_status_still_blocks_duplicate_inquiry(self, db_session: Session):
+        """A failed interview does not permit duplicate inquiry submissions."""
         repo = StudentInquiryRepository(db_session)
 
         from app.models.student_inquiry import StudentInquiry
@@ -262,7 +269,7 @@ class TestDuplicateInquiryDetection:
         )
         db_session.commit()
 
-        # Check for duplicate - should NOT find it because it's INTERVIEW_FAIL
+        # Legacy terminal records may have a null duplicate key.
         duplicate = repo.find_duplicate_inquiry(
             first_name="Ahmed",
             last_name="Khan",
@@ -270,7 +277,7 @@ class TestDuplicateInquiryDetection:
             date_of_birth=date(2015, 6, 15),
         )
 
-        assert duplicate is None
+        assert duplicate is not None
 
     def test_service_raises_conflict_on_duplicate(self, db_session: Session, sample_inquiry_data):
         """Test that InquiryService raises ConflictException on duplicate."""

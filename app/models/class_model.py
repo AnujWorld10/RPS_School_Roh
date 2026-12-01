@@ -9,7 +9,6 @@ class Class(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "classes"
     __table_args__ = (
         UniqueConstraint("name", "section", "academic_year", name="uq_class_name_section_year"),
-        UniqueConstraint("class_teacher_id", name="uq_classes_class_teacher"),
         CheckConstraint(
             "status IN ('active', 'inactive')",
             name="ck_classes_class_status",
@@ -24,12 +23,19 @@ class Class(Base, TimestampMixin, SoftDeleteMixin):
             ondelete="SET NULL",
             name="fk_classes_class_teacher",
         ),
+        index=True,
         nullable=True,
-        comment="Designated class teacher; one class per teacher.",
+        comment="Current designated class teacher for this grade, section, and academic year.",
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     section: Mapped[str | None] = mapped_column(String(20), nullable=True)
     academic_year: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    grading_scale_code: Mapped[str] = mapped_column(
+        String(50),
+        default="DEFAULT",
+        server_default="DEFAULT",
+        nullable=False,
+    )
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(
         String(50),
@@ -47,7 +53,7 @@ class Class(Base, TimestampMixin, SoftDeleteMixin):
     )
     class_teacher: Mapped["Teacher | None"] = relationship(  # noqa: F821
         foreign_keys=[class_teacher_id],
-        back_populates="homeroom_class",
+        back_populates="homeroom_classes",
     )
     subject_assignments: Mapped[list["ClassSubject"]] = relationship(  # noqa: F821
         back_populates="school_class",

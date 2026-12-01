@@ -7,13 +7,12 @@ from app.models.audit_log import AuditLog
 from app.models.class_model import Class
 from app.models.enums import UserStatus
 from app.models.role import Role
-from app.models.role_portal import Assessment, AssessmentResult, SchoolEvent
+from app.models.role_portal import AssessmentResult, SchoolEvent
 from app.models.student import Student
 from app.models.student_inquiry import StudentInquiry
 from app.models.subject import ClassSubject, Subject, TeacherClassSubject
 from app.models.teacher import Teacher
 from app.models.user import User
-
 
 PASSWORD = "ValidPassword@123"
 
@@ -381,7 +380,11 @@ def test_parent_scope_and_teacher_event_review(client, db_session):
 
     assignments = client.get("/api/v1/assignments", headers=parent_headers)
     assert assignments.status_code == 200
-    assert db_session.scalar(select(SchoolEvent).where(SchoolEvent.id == event_id)).status == "published"
+    published_event = db_session.scalar(
+        select(SchoolEvent).where(SchoolEvent.id == event_id)
+    )
+    assert published_event is not None
+    assert published_event.status == "published"
     audit = db_session.scalar(
         select(AuditLog).where(
             AuditLog.entity_type == "school_event",
@@ -393,6 +396,61 @@ def test_parent_scope_and_teacher_event_review(client, db_session):
     assert audit.actor_user_id is not None
     assert audit.old_values == {"status": "pending_review"}
     assert audit.new_values["status"] == "published"
+
+
+def test_teacher_student_routes_only_expose_assigned_class_records(client, db_session):
+    class_record, _subject, teacher_user, _teacher_record = _school_records(db_session)
+    assigned_student = _student(
+        db_session,
+        email="assigned-student@example.test",
+        class_id=class_record.id,
+        code="RPSTU3",
+    )
+    unassigned_class = Class(
+        name="Unassigned Teacher Grade",
+        section="B",
+        academic_year="2025-26",
+        capacity=30,
+        status="active",
+    )
+    db_session.add(unassigned_class)
+    db_session.flush()
+    unassigned_student = _student(
+        db_session,
+        email="unassigned-student@example.test",
+        class_id=unassigned_class.id,
+        code="RPSTU4",
+    )
+    db_session.commit()
+    teacher_headers = _login(client, teacher_user.email, "teacher")
+
+    assigned_students = client.get("/api/v1/teachers/me/students", headers=teacher_headers)
+    assert assigned_students.status_code == 200
+    assert [student["id"] for student in assigned_students.json()["data"]] == [
+        assigned_student.id
+    ]
+    assert client.get(
+        f"/api/v1/teachers/me/students/{assigned_student.id}",
+        headers=teacher_headers,
+    ).status_code == 200
+    assert client.get(
+        f"/api/v1/teachers/me/students/{unassigned_student.id}",
+        headers=teacher_headers,
+    ).status_code == 404
+
+    updated = client.put(
+        f"/api/v1/teachers/me/students/{assigned_student.id}",
+        headers=teacher_headers,
+        json={"first_name": "Updated", "phone": "5550000123"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["data"]["first_name"] == "Updated"
+    assert updated.json()["data"]["phone"] == "5550000123"
+    assert client.put(
+        f"/api/v1/teachers/me/students/{unassigned_student.id}",
+        headers=teacher_headers,
+        json={"first_name": "Not Allowed"},
+    ).status_code == 404
 
 
 def test_role_specific_login_rejects_mismatched_portal(client, db_session):

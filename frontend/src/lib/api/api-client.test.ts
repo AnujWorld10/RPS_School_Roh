@@ -2,7 +2,7 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import type { AxiosAdapter, AxiosRequestConfig, AxiosResponse } from 'axios'
 import { afterEach, describe, expect, it } from 'vitest'
 import { admissionsApi } from '@/features/admissions/admissions-api'
-import { apiClient, publicApiClient, requestData } from './api-client'
+import { apiClient, publicApiClient, requestData, resolveApiBaseUrl } from './api-client'
 import { ApiError, unwrapEnvelope } from './api-error'
 import { clearSessionTokens, getSessionSnapshot, setSessionTokens } from './token-store'
 
@@ -16,6 +16,21 @@ afterEach(() => {
 })
 
 describe('API client', () => {
+  it('uses the Vite API proxy for loopback API URLs on forwarded development hosts', () => {
+    expect(resolveApiBaseUrl(
+      'http://127.0.0.1:8000/api/v1',
+      'jh1w10nl-5173.inc1.devtunnels.ms',
+      true,
+    )).toBe('/api/v1')
+  })
+
+  it('keeps loopback API URLs for local development and external URLs unchanged', () => {
+    expect(resolveApiBaseUrl('http://127.0.0.1:8000/api/v1', 'localhost', true))
+      .toBe('http://127.0.0.1:8000/api/v1')
+    expect(resolveApiBaseUrl('https://api.example.com/api/v1', 'school.example.com', true))
+      .toBe('https://api.example.com/api/v1')
+  })
+
   it('converts the backend error envelope into a typed API error', () => {
     try {
       unwrapEnvelope({

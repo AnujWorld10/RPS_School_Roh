@@ -24,6 +24,12 @@ class JSONFormatter(logging.Formatter):
         "error_code",
         "event",
         "response_size",
+        "auth_action",
+        "action",
+        "entity_type",
+        "entity_id",
+        "actor_user_id",
+        "status",
     )
 
     def format(self, record: logging.LogRecord) -> str:
@@ -46,8 +52,10 @@ class JSONFormatter(logging.Formatter):
                     payload[key] = value
 
         if record.exc_info:
-            payload["exception_type"] = record.exc_info[0].__name__ if record.exc_info[0] else None
-            payload["exception"] = self.formatException(record.exc_info)
-            payload["traceback"] = "".join(traceback.format_exception(*record.exc_info)).strip()
+            exception_type, _, tb = record.exc_info
+            type_name = exception_type.__name__ if exception_type else None
+            payload["exception_type"] = type_name
+            payload["exception"] = type_name
+            payload["traceback"] = "".join(traceback.format_tb(tb)).strip() if tb else ""
 
         return json.dumps(payload, default=str)

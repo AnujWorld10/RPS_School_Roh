@@ -16,12 +16,11 @@ from pydantic import EmailStr, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import AuthenticationException, BusinessRuleException
+from app.core.exceptions import BusinessRuleException
 from app.core.responses import success_response
 from app.db.session import get_db
 from app.models.class_model import Class
 from app.models.enums import ClassStatus
-from app.repositories.inquiries import StudentInquiryRepository
 from app.schemas.admissions import (
     PublicAdmissionDocumentUploadResponse,
     PublicInquiryAdmissionCreateRequest,
@@ -113,6 +112,9 @@ def get_inquiry_status(
         str,
         Header(
             alias="X-Parent-Mobile",
+            min_length=10,
+            max_length=10,
+            pattern=r"^[0-9]{10}$",
             description="Parent/guardian mobile number supplied with the original inquiry.",
         ),
     ],
@@ -122,6 +124,7 @@ def get_inquiry_status(
         inquiry_code,
         str(email),
         parent_mobile,
+        request,
     )
     return success_response(
         "Inquiry status fetched successfully",
@@ -173,9 +176,12 @@ def submit_admission(
     parent_mobile: Annotated[
         str,
         Form(
-            min_length=5,
-            max_length=30,
-            description="Parent/guardian mobile number supplied with the original inquiry.",
+            min_length=10,
+            max_length=10,
+            pattern=r"^[0-9]{10}$",
+            description=(
+                "10-digit parent/guardian mobile number supplied with the original inquiry."
+            ),
         ),
     ],
     class_id: Annotated[
@@ -225,13 +231,13 @@ def submit_admission(
 
     Parent must verify via inquiry_code, email, and parent_mobile.
     """
-    inquiry = StudentInquiryRepository(db).verify_parent_credentials(
-        inquiry_code.strip().upper(),
-        str(email),
-        parent_mobile.strip(),
+    inquiry = InquiryService(db).verify_public_credentials(
+        inquiry_code=inquiry_code.strip().upper(),
+        email=str(email),
+        parent_mobile=parent_mobile.strip(),
+        request=request,
+        action="admission.create",
     )
-    if not inquiry:
-        raise AuthenticationException("Invalid inquiry credentials")
 
     try:
         payload = PublicInquiryAdmissionCreateRequest.model_validate(
@@ -276,17 +282,20 @@ def upload_public_admission_document(
     db: Annotated[Session, Depends(get_db)],
     inquiry_code: Annotated[str, Form(min_length=5, max_length=20)],
     email: Annotated[EmailStr, Form()],
-    parent_mobile: Annotated[str, Form(min_length=5, max_length=30)],
+    parent_mobile: Annotated[
+        str,
+        Form(min_length=10, max_length=10, pattern=r"^[0-9]{10}$"),
+    ],
     document_type: Annotated[str, Form()],
     file: Annotated[UploadFile, File()],
 ):
-    inquiry = StudentInquiryRepository(db).verify_parent_credentials(
-        inquiry_code.strip().upper(),
-        str(email),
-        parent_mobile.strip(),
+    inquiry = InquiryService(db).verify_public_credentials(
+        inquiry_code=inquiry_code.strip().upper(),
+        email=str(email),
+        parent_mobile=parent_mobile.strip(),
+        request=request,
+        action="admission.document_upload",
     )
-    if not inquiry:
-        raise AuthenticationException("Invalid inquiry credentials")
     admission = InquiryAdmissionService(db).get_public_admission(inquiry.id)
     document = InquiryAdmissionService(db).upload_document(
         admission.id, document_type, file, request
@@ -320,17 +329,20 @@ def download_admission_letter(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     email: Annotated[EmailStr, Header(alias="X-Parent-Email")],
-    parent_mobile: Annotated[str, Header(alias="X-Parent-Mobile")],
+    parent_mobile: Annotated[
+        str,
+        Header(alias="X-Parent-Mobile", min_length=10, max_length=10, pattern=r"^[0-9]{10}$"),
+    ],
 )-> Response:
     from app.services.admission_letter import create_admission_letter
 
-    inquiry = StudentInquiryRepository(db).verify_parent_credentials(
-        inquiry_code.strip().upper(),
-        str(email),
-        parent_mobile.strip(),
+    inquiry = InquiryService(db).verify_public_credentials(
+        inquiry_code=inquiry_code.strip().upper(),
+        email=str(email),
+        parent_mobile=parent_mobile.strip(),
+        request=request,
+        action="admission.letter_download",
     )
-    if not inquiry:
-        raise AuthenticationException("Invalid inquiry credentials")
     admission = InquiryAdmissionService(db).get_public_admission(inquiry.id)
     if not admission.student:
         raise BusinessRuleException("The admission letter is available after enrollment.")

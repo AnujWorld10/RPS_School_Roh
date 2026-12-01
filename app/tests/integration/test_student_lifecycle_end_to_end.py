@@ -49,8 +49,8 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
         "gender": "female",
         "father_name": "Rohan Mehta",
         "dob": "2015-09-22",
-        "student_mobile": "+919876543210",
-        "parent_mobile": "+919876543211",
+        "student_mobile": "9876543210",
+        "parent_mobile": "9123456789",
         "email": "aanya.mehta.lifecycle@example.com",
         "address": "24 Lake View Road, Roh",
         "last_school": "Green Valley Public School",
@@ -111,8 +111,8 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
     assert inquiry.gender == "female"
     assert inquiry.father_name == "Rohan Mehta"
     assert inquiry.date_of_birth == date(2015, 9, 22)
-    assert inquiry.student_mobile == "+919876543210"
-    assert inquiry.parent_mobile == "+919876543211"
+    assert inquiry.student_mobile == "9876543210"
+    assert inquiry.parent_mobile == "9123456789"
     assert inquiry.email == "aanya.mehta.lifecycle@example.com"
     assert inquiry.address == "24 Lake View Road, Roh"
     assert inquiry.last_school == "Green Valley Public School"
@@ -509,6 +509,7 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
         "class_name",
         "section",
         "academic_year",
+        "stream",
         "email",
         "phone",
         "address",
@@ -528,6 +529,7 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
     assert profile["class_name"] == "Grade 6"
     assert profile["section"] == "B"
     assert profile["academic_year"] == "2025-2026"
+    assert profile["stream"] is None
     assert profile["email"] == inquiry_payload["email"]
     assert profile["phone"] == inquiry_payload["student_mobile"]
     assert profile["address"] == "26 Lake View Road, Roh"
