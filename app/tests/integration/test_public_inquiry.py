@@ -5,21 +5,28 @@ import uuid
 
 from app.core.logging.formatters import JSONFormatter
 
-INQUIRY_PAYLOAD = {
-    "first_name": "Aarav",
-    "middle_name": "Kumar",
-    "last_name": "Sharma",
-    "gender": "male",
-    "father_name": "Rohit Sharma",
-    "dob": "2018-04-10",
-    "student_mobile": "9876543210",
-    "parent_mobile": "9123456789",
-    "email": "parent@example.com",
-    "address": "123 School Road, City",
-    "last_school": "ABC Public School",
-    "current_class": "Grade 4",
-    "admission_for_class": "Grade 5",
-    "last_school_percentage": 85.5,
+
+def get_unique_inquiry_payload(suffix=""):
+    """Generate an inquiry payload that does not collide with other test data."""
+    if not suffix:
+        suffix = f"{uuid.uuid4().int % 10000:04d}"
+    name_suffix = "".join(chr(ord("A") + int(char, 16)) for char in uuid.uuid4().hex[:6])
+    phone_suffix = f"{uuid.uuid4().int % 10000:04d}"
+    return {
+        "first_name": f"Aarav {name_suffix}",
+        "middle_name": "Kumar",
+        "last_name": f"Sharma {name_suffix}",
+        "gender": "male",
+        "father_name": f"Rohit {name_suffix}",
+        "dob": "2018-04-10",
+        "student_mobile": f"987654{phone_suffix}",
+        "parent_mobile": f"912345{phone_suffix}",
+        "email": f"parent{suffix}@example.com",
+        "address": "123 School Road, City",
+        "last_school": "ABC Public School",
+        "current_class": "Grade 4",
+        "admission_for_class": "Grade 5",
+        "last_school_percentage": 85.5,
 }
 
 
@@ -37,7 +44,10 @@ def test_invalid_request_id_is_replaced_with_generated_uuid(client):
 
 def test_public_create_inquiry(client):
     """POST /public/student/inquiry returns inquiry_code and PENDING status."""
-    response = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+    payload = get_unique_inquiry_payload("001")
+    response = client.post("/api/v1/public/student/inquiry", json=payload)
+    if response.status_code != 201:
+        print("CREATE RESPONSE JSON:", response.json())
     assert response.status_code == 201
     body = response.json()
     assert body["success"] is True
@@ -47,8 +57,9 @@ def test_public_create_inquiry(client):
 
 
 def test_committed_service_event_is_correlated_and_redacted(client, caplog):
+    payload = get_unique_inquiry_payload("101")
     with caplog.at_level(logging.INFO, logger="app.service"):
-        response = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+        response = client.post("/api/v1/public/student/inquiry", json=payload)
 
     assert response.status_code == 201
     event = next(
@@ -59,9 +70,9 @@ def test_committed_service_event_is_correlated_and_redacted(client, caplog):
     )
     assert event.request_id == response.headers["X-Request-ID"]
     formatted = JSONFormatter().format(event)
-    assert INQUIRY_PAYLOAD["email"] not in formatted
-    assert INQUIRY_PAYLOAD["parent_mobile"] not in formatted
-    assert INQUIRY_PAYLOAD["first_name"] not in formatted
+    assert payload["email"] not in formatted
+    assert payload["parent_mobile"] not in formatted
+    assert payload["first_name"] not in formatted
 
 
 def test_public_admission_classes_include_only_active_parent_facing_options(client, db_session):
@@ -100,14 +111,16 @@ def test_public_admission_classes_include_only_active_parent_facing_options(clie
 
 def test_public_status_check(client):
     """GET status by inquiry_code returns timeline after create."""
-    create_resp = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+    payload = get_unique_inquiry_payload("002")
+    create_resp = client.post("/api/v1/public/student/inquiry", json=payload)
+    assert create_resp.status_code == 201
     inquiry_code = create_resp.json()["data"]["inquiry_code"]
 
     status_resp = client.get(
         f"/api/v1/public/student/inquiry/status/{inquiry_code}",
         headers={
-            "X-Parent-Email": INQUIRY_PAYLOAD["email"],
-            "X-Parent-Mobile": INQUIRY_PAYLOAD["parent_mobile"],
+            "X-Parent-Email": payload["email"],
+            "X-Parent-Mobile": payload["parent_mobile"],
         },
     )
     assert status_resp.status_code == 200
@@ -119,14 +132,15 @@ def test_public_status_check(client):
 
 
 def test_public_status_requires_matching_contact_headers(client):
-    create_resp = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+    payload = get_unique_inquiry_payload("105")
+    create_resp = client.post("/api/v1/public/student/inquiry", json=payload)
     inquiry_code = create_resp.json()["data"]["inquiry_code"]
 
     response = client.get(
         f"/api/v1/public/student/inquiry/status/{inquiry_code}",
         headers={
             "X-Parent-Email": "wrong@example.com",
-            "X-Parent-Mobile": INQUIRY_PAYLOAD["parent_mobile"],
+            "X-Parent-Mobile": payload["parent_mobile"],
         },
     )
     assert response.status_code == 401
@@ -134,7 +148,9 @@ def test_public_status_requires_matching_contact_headers(client):
 
 def test_public_update_requires_credentials(client):
     """PUT update fails without matching verification fields."""
-    create_resp = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+    payload = get_unique_inquiry_payload("003")
+    create_resp = client.post("/api/v1/public/student/inquiry", json=payload)
+    assert create_resp.status_code == 201
     inquiry_code = create_resp.json()["data"]["inquiry_code"]
 
     bad_update = {
@@ -149,12 +165,14 @@ def test_public_update_requires_credentials(client):
 
 def test_public_update_success(client):
     """PUT update succeeds when inquiry_code, email, and parent_mobile match."""
-    create_resp = client.post("/api/v1/public/student/inquiry", json=INQUIRY_PAYLOAD)
+    payload = get_unique_inquiry_payload("004")
+    create_resp = client.post("/api/v1/public/student/inquiry", json=payload)
+    assert create_resp.status_code == 201
     inquiry_code = create_resp.json()["data"]["inquiry_code"]
     update_payload = {
         "inquiry_code": inquiry_code,
-        "email": INQUIRY_PAYLOAD["email"],
-        "parent_mobile": INQUIRY_PAYLOAD["parent_mobile"],
+        "email": payload["email"],
+        "parent_mobile": payload["parent_mobile"],
         "first_name": "AaravUpdated",
     }
     response = client.put("/api/v1/public/student/inquiry/update", json=update_payload)
@@ -165,8 +183,8 @@ def test_public_update_success(client):
     status_resp = client.get(
         f"/api/v1/public/student/inquiry/status/{inquiry_code}",
         headers={
-            "X-Parent-Email": INQUIRY_PAYLOAD["email"],
-            "X-Parent-Mobile": INQUIRY_PAYLOAD["parent_mobile"],
+            "X-Parent-Email": payload["email"],
+            "X-Parent-Mobile": payload["parent_mobile"],
         },
     )
     assert status_resp.status_code == 200
