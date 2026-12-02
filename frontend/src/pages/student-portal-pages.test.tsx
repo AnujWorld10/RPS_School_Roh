@@ -1,16 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
 import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context'
-import { registerStudentPortal } from '@/features/auth/auth-api'
+import {
+  registerStudentPortal,
+  verifyStudentPortalRegistration,
+} from '@/features/auth/auth-api'
 import { studentPortalApi } from '@/features/school/student-portal-api'
 
 vi.mock('@/features/auth/auth-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/auth/auth-api')>()
-  return { ...actual, registerStudentPortal: vi.fn() }
+  return {
+    ...actual,
+    registerStudentPortal: vi.fn(),
+    verifyStudentPortalRegistration: vi.fn(),
+  }
 })
 
 vi.mock('@/features/school/student-portal-api', () => ({
@@ -76,12 +83,16 @@ describe('student portal registration and login', () => {
     renderApp('/school/home')
 
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
     expect(screen.getByRole('link', { name: 'Sign up as a New Student' }))
       .toHaveAttribute('href', '/student/register')
+    expect(screen.queryByRole('link', { name: 'Student Login' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Parent Login' })).not.toBeInTheDocument()
   })
 
-  it('validates registration and reports the issued student ID', async () => {
+  it('verifies admission ID, registered email, and date of birth before opening password setup', async () => {
     const user = userEvent.setup()
+    vi.mocked(verifyStudentPortalRegistration).mockResolvedValue({ verified: true })
     vi.mocked(registerStudentPortal).mockResolvedValue({
       student_id: 'RPS00001',
       email: 'student@example.test',
@@ -89,41 +100,53 @@ describe('student portal registration and login', () => {
     renderApp('/student/register')
 
     expect(await screen.findByRole('heading', { name: 'Create a student account' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Create student account' }))
+    expect(screen.queryByLabelText('Create password')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Verify admission details' }))
     expect(await screen.findByText('Enter the admission ID issued by the school.')).toBeInTheDocument()
     expect(screen.getByText('Enter a valid registered email address.')).toBeInTheDocument()
+    expect(screen.getByText('Enter your date of birth.')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Admission ID / Student ID'), 'RPS00001')
-    await user.type(screen.getByLabelText('Registered email address'), 'student@example.test')
-    await user.type(screen.getByLabelText('Create password'), 'StrongStudent@123')
-    await user.type(screen.getByLabelText('Confirm password'), 'StrongStudent@123')
-    await user.click(screen.getByRole('button', { name: 'Create student account' }))
+    await user.type(screen.getByLabelText('Admission ID'), 'RPS00001')
+    await user.type(screen.getByLabelText('Registered Gmail / email address'), 'student@example.test')
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '2015-05-14' } })
+    await user.click(screen.getByRole('button', { name: 'Verify admission details' }))
+
+    expect(verifyStudentPortalRegistration).toHaveBeenCalledWith({
+      admission_id: 'RPS00001',
+      email: 'student@example.test',
+      date_of_birth: '2015-05-14',
+    })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Set your student account password' })).toBeInTheDocument()
+
+    await user.type(within(dialog).getByLabelText('Create password'), 'StrongStudent@123')
+    await user.type(within(dialog).getByLabelText('Confirm password'), 'StrongStudent@123')
+    await user.click(within(dialog).getByRole('button', { name: 'Set password and create account' }))
 
     expect(await screen.findByText('RPS00001')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Continue to student login' }))
-      .toHaveAttribute('href', '/login?portal=student')
+    expect(screen.getByRole('link', { name: 'Continue to sign in' })).toHaveAttribute('href', '/login')
     expect(registerStudentPortal).toHaveBeenCalledWith({
       admission_id: 'RPS00001',
       email: 'student@example.test',
+      date_of_birth: '2015-05-14',
       password: 'StrongStudent@123',
       confirm_password: 'StrongStudent@123',
     })
   })
 
-  it('uses the student ID login flow instead of email login', async () => {
+  it('uses one email-or-student-ID login form without choosing a portal', async () => {
     const user = userEvent.setup()
-    const login = vi.fn().mockResolvedValue(undefined)
+    const login = vi.fn().mockResolvedValue(studentContext.user)
     renderApp('/login?portal=student', { ...unauthenticatedContext, login })
 
-    expect(await screen.findByLabelText('Student ID')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Student ID'), 'RPS00001')
+    expect(await screen.findByLabelText('Email or student ID')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Email or student ID'), 'RPS00001')
     await user.type(screen.getByLabelText('Password'), 'StrongStudent@123')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(login).toHaveBeenCalledWith({
-      student_id: 'RPS00001',
+      identifier: 'RPS00001',
       password: 'StrongStudent@123',
-      portal: 'student',
     })
   })
 })

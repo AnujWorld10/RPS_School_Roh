@@ -18,11 +18,26 @@ from app.schemas.auth import (
 from app.schemas.student_portal import (
     StudentPortalLoginRequest,
     StudentPortalRegistrationRequest,
+    StudentPortalRegistrationVerificationRequest,
 )
 from app.services.auth import AuthService, _collect_roles_and_permissions
 from app.services.student_portal import StudentPortalService
 
 router = APIRouter()
+
+
+@router.post("/student/verify-registration")
+def verify_student_portal_registration(
+    payload: StudentPortalRegistrationVerificationRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
+    result = StudentPortalService(db).verify_registration(payload, request)
+    return success_response(
+        "Admission details verified. You can now set your password.",
+        result,
+        request,
+    )
 
 
 @router.post("/student/register", status_code=status.HTTP_201_CREATED)

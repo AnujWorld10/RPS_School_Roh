@@ -1,6 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  BookOpenCheck,
+  CalendarDays,
+  ClipboardList,
+  FileCheck2,
+  School,
+  UserRound,
+  Users,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { SchoolScene } from '@/components/illustrations/school-scene'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState, ErrorState, LoadingState, SuccessState } from '@/components/ui/async-state'
 import { PageHeader } from '@/components/ui/page-header'
@@ -28,6 +39,13 @@ const queryKeys = {
   assessments: ['role-portal', 'assessments'],
   events: ['role-portal', 'events'],
   academicExaminations: ['role-portal', 'academic-examinations'],
+}
+
+const portalDataCardIcons: Record<string, LucideIcon> = {
+  Assignments: ClipboardList,
+  'Assessments and results': FileCheck2,
+  Timetable: CalendarDays,
+  'School events': CalendarDays,
 }
 
 function usePortalQueries(isTeacher: boolean) {
@@ -121,9 +139,32 @@ function StudentPortal({
         }
       />
       <div className="grid gap-5">
+        <section className="animate-enter relative isolate min-h-44 overflow-hidden rounded-[1.75rem] bg-[linear-gradient(110deg,#153754_0%,#23666d_100%)] px-6 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-7">
+          <div className="relative z-10 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">
+              {role === 'parent' ? 'Family portal' : 'Student portal'}
+            </p>
+            <h2 className="mt-3 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+              {role === 'parent' ? 'Stay connected to their learning.' : 'Your school day, all in one place.'}
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-100">
+              {role === 'parent'
+                ? 'View linked student records, assignments, schedules, assessments, and published school events.'
+                : 'Keep up with assignments, your timetable, assessments, and published school events.'}
+            </p>
+          </div>
+          <SchoolScene className="school-scene-float pointer-events-none absolute -bottom-2 right-0 hidden w-[min(38%,20rem)] opacity-95 sm:block" />
+        </section>
         <Card>
           <CardHeader>
-            <CardTitle>{role === 'parent' ? 'Linked students' : 'My profile'}</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              {role === 'parent' ? (
+                <Users aria-hidden="true" className="size-4 text-teal-800" />
+              ) : (
+                <UserRound aria-hidden="true" className="size-4 text-teal-800" />
+              )}
+              {role === 'parent' ? 'Linked students' : 'My profile'}
+            </CardTitle>
             <CardDescription>
               {role === 'parent'
                 ? 'Student records are linked using the registered parent email and mobile number.'
@@ -258,9 +299,15 @@ function DataCard({
   children: ReactNode
 }) {
   const isEmpty = Array.isArray(children) ? children.length === 0 : !children
+  const Icon = portalDataCardIcons[title] ?? School
   return (
     <Card>
-      <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Icon aria-hidden="true" className="size-4 text-teal-800" />
+          {title}
+        </CardTitle>
+      </CardHeader>
       <CardContent>
         {isEmpty ? (
           <p className="text-sm text-slate-500">{empty}</p>
@@ -462,7 +509,10 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>My teaching assignments</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpenCheck aria-hidden="true" className="size-4 text-teal-800" />
+              My teaching assignments
+            </CardTitle>
             <CardDescription>School administrators manage these class, section, year, and subject assignments.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -480,7 +530,10 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
 
         <Card>
           <CardHeader>
-            <CardTitle>My profile</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <UserRound aria-hidden="true" className="size-4 text-teal-800" />
+              My profile
+            </CardTitle>
             <CardDescription>
               {teacherProfile?.employee_no} · {teacherProfile?.designation || 'Teacher'}
             </CardDescription>
@@ -524,7 +577,10 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
 
         <Card id="assigned-students">
           <CardHeader>
-            <CardTitle>My assigned students</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Users aria-hidden="true" className="size-4 text-teal-800" />
+              My assigned students
+            </CardTitle>
             <CardDescription>
               Only students in sections assigned to you are shown ({students.length} loaded).
             </CardDescription>
@@ -550,7 +606,13 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Create assignment</CardTitle><CardDescription>Assignments start as drafts and are hidden from students until published.</CardDescription></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ClipboardList aria-hidden="true" className="size-4 text-teal-800" />
+              Create assignment
+            </CardTitle>
+            <CardDescription>Assignments start as drafts and are hidden from students until published.</CardDescription>
+          </CardHeader>
           <CardContent>
             <form className="grid gap-3" onSubmit={(event) => void submit(
               event,
@@ -597,7 +659,13 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Assignments</CardTitle><CardDescription>Publish a draft when it is ready for students.</CardDescription></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ClipboardList aria-hidden="true" className="size-4 text-teal-800" />
+              Assignments
+            </CardTitle>
+            <CardDescription>Publish a draft when it is ready for students.</CardDescription>
+          </CardHeader>
           <CardContent className="space-y-3">
             {assignments.length ? assignments.map((assignment) => (
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3" key={assignment.id}>
@@ -610,7 +678,10 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
 
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Examination marks</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <FileCheck2 aria-hidden="true" className="size-4 text-teal-800" />
+              Examination marks
+            </CardTitle>
             <CardDescription>
               Select an examination created by the school. You can enter marks only for your assigned subjects; administrators publish final results.
             </CardDescription>
@@ -746,7 +817,13 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Create timetable period</CardTitle><CardDescription>Periods that overlap for a class or teacher are rejected by the API.</CardDescription></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarDays aria-hidden="true" className="size-4 text-teal-800" />
+              Create timetable period
+            </CardTitle>
+            <CardDescription>Periods that overlap for a class or teacher are rejected by the API.</CardDescription>
+          </CardHeader>
           <CardContent>
             <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(
               event,
@@ -791,7 +868,12 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Timetable</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarDays aria-hidden="true" className="size-4 text-teal-800" />
+              Timetable
+            </CardTitle>
+          </CardHeader>
           <CardContent className="space-y-2">
             {timetable.map((entry) => <p className="border-b border-border py-2 text-sm" key={entry.id}>{formatDay(entry.day_of_week)} · {entry.start_time.slice(0, 5)}–{entry.end_time.slice(0, 5)} · class {entry.class_id} · subject {entry.subject_id}</p>)}
             {!timetable.length ? <p className="text-sm text-muted-foreground">No timetable periods have been set.</p> : null}
@@ -799,7 +881,13 @@ export function RolePortalPage({ role }: { role: 'student' | 'parent' | 'teacher
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Propose a school event</CardTitle><CardDescription>Teacher events remain unpublished until an administrator reviews them.</CardDescription></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarDays aria-hidden="true" className="size-4 text-teal-800" />
+              Propose a school event
+            </CardTitle>
+            <CardDescription>Teacher events remain unpublished until an administrator reviews them.</CardDescription>
+          </CardHeader>
           <CardContent>
             <form className="grid gap-3" onSubmit={(event) => void submit(
               event,

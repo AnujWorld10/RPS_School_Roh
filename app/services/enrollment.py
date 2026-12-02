@@ -2,6 +2,8 @@
 Student enrollment: create student record, roll number, and complete inquiry pipeline.
 """
 
+from datetime import date
+
 from fastapi import Request
 from sqlalchemy.orm import Session
 
@@ -42,8 +44,10 @@ class EnrollmentService:
         admission_id: int,
         actor_id: int,
         request: Request,
+        joining_date: date,
         class_id: int | None = None,
         stream: str | None = None,
+        reporting_time: str | None = None,
     ) -> EnrollmentResponse:
         """
         Create ``students`` row from approved admission and set inquiry to ADMISSION_SUCCESS.
@@ -52,6 +56,8 @@ class EnrollmentService:
             admission_id: PK of inquiry_admissions.
             actor_id: Staff user performing enrollment.
             request: FastAPI request for audit metadata.
+            joining_date: First day at school assigned by management.
+            reporting_time: Optional management-assigned reporting time.
 
         Returns:
             EnrollmentResponse with student and roll details.
@@ -64,6 +70,8 @@ class EnrollmentService:
                 raise BusinessRuleException("Admission must be approved before enrollment")
             if admission.student_id:
                 raise BusinessRuleException("Student already enrolled for this admission")
+            if not joining_date:
+                raise BusinessRuleException("A school joining date is required for enrollment")
 
             uploaded_types = {document.document_type for document in admission.documents}
             if not REQUIRED_ADMISSION_DOCUMENTS.issubset(uploaded_types):
@@ -99,6 +107,8 @@ class EnrollmentService:
             admission.class_id = school_class.id
             admission.section = school_class.section
             admission.academic_year = school_class.academic_year
+            admission.joining_date = joining_date
+            admission.reporting_time = reporting_time
             self.admissions.update(admission)
 
             enrolled = self.classes.count_active_students(school_class.id)
@@ -153,6 +163,8 @@ class EnrollmentService:
                     "roll_number": roll_number,
                     "admission_id": admission_id,
                     "stream": stream,
+                    "joining_date": joining_date.isoformat(),
+                    "reporting_time": reporting_time,
                 },
                 request=request,
             )
@@ -168,4 +180,6 @@ class EnrollmentService:
                 academic_year=admission.academic_year,
                 stream=stream,
                 roll_number=roll_number,
+                joining_date=joining_date,
+                reporting_time=reporting_time,
             )

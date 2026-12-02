@@ -10,6 +10,7 @@ from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.database_errors import classify_database_exception
 from app.core.exceptions import (
     AuthenticationException,
     BusinessRuleException,
@@ -132,6 +133,8 @@ class InquiryService:
                 )
             return inquiry
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             existing_inquiry = self.repo.find_duplicate_inquiry(
                 first_name=payload.first_name,
                 last_name=payload.last_name,

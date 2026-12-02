@@ -44,8 +44,8 @@ export function Sidebar({ collapsed = false, onNavigate, onToggleCollapse }: Sid
           </span>
           {!collapsed ? (
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-white">RPS School</span>
-              <span className="mt-0.5 block truncate text-xs text-slate-300">Administration</span>
+              <span className="block truncate text-sm font-semibold tracking-wide text-white">RPS School Roh</span>
+              <span className="mt-0.5 block truncate text-xs text-slate-300">School management</span>
             </span>
           ) : null}
         </NavLink>
@@ -65,8 +65,8 @@ export function Sidebar({ collapsed = false, onNavigate, onToggleCollapse }: Sid
                   aria-label={collapsed ? label : undefined}
                   className={({ isActive }) =>
                     cn(
-                      'group flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-300 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring',
-                      isActive && 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-sm hover:bg-sidebar-primary',
+                      'group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-300 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring',
+                      isActive && 'bg-white/[0.09] font-semibold text-white ring-1 ring-white/10 hover:bg-white/[0.12]',
                       collapsed && 'justify-center px-0',
                     )
                   }
@@ -76,7 +76,11 @@ export function Sidebar({ collapsed = false, onNavigate, onToggleCollapse }: Sid
                   title={collapsed ? label : undefined}
                   to={path}
                 >
-                  <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.8} />
+                  <Icon
+                    aria-hidden="true"
+                    className="size-[18px] shrink-0 text-slate-400 transition-colors group-aria-[current=page]:text-amber-300 group-hover:text-teal-100"
+                    strokeWidth={1.8}
+                  />
                   {!collapsed ? <span className="truncate">{label}</span> : null}
                 </NavLink>
               ))}

@@ -35,7 +35,7 @@ def queue_service_operation(
         "actor_user_id": actor_user_id,
     }
     if request is not None:
-        extra.update(request_log_extra(request))
+        extra.update(request_log_extra(request, actor_user_id=actor_user_id))
     else:
         extra["request_id"] = "system"
     session.info.setdefault(_PENDING_SERVICE_EVENTS, []).append(extra)

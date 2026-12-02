@@ -101,10 +101,43 @@ describe('dashboard', () => {
 
     expect(await screen.findByText('27')).toBeInTheDocument()
     expect(screen.getByText('Students')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Students/ })).toHaveAttribute('href', '/students')
     expect(screen.queryByText('Teachers')).not.toBeInTheDocument()
     expect(screen.queryByText('Admission applications by status')).not.toBeInTheDocument()
     expect(summary).toHaveBeenCalledOnce()
     expect(recentInquiries).not.toHaveBeenCalled()
+  })
+
+  it('links each dashboard metric card to its matching section', async () => {
+    vi.spyOn(dashboardApi, 'summary').mockResolvedValue(dashboardSummary())
+    vi.spyOn(admissionsApi.inquiries, 'list').mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 5, total_records: 0, total_pages: 0 },
+    })
+    renderDashboard([
+      'students.read',
+      'teachers.read',
+      'classes.read',
+      'subjects.read',
+      'inquiries.read',
+      'admissions.read',
+      'interviews.read',
+    ])
+
+    await screen.findByText('Students')
+    const sectionLinks = [
+      ['Students', '/students'],
+      ['Teachers', '/teachers'],
+      ['Classes', '/classes'],
+      ['Subjects', '/subjects'],
+      ['Inquiries', '/inquiries'],
+      ['Pending admissions', '/admissions'],
+      ['Upcoming interviews', '/interviews'],
+    ] as const
+
+    for (const [label, href] of sectionLinks) {
+      expect(screen.getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute('href', href)
+    }
   })
 
   it('shows backend admission counts and upcoming interview details in the school timezone', async () => {

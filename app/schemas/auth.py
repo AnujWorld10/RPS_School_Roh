@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.email import AppEmail
 from app.schemas.validators import normalize_person_name, validate_ten_digit_phone
@@ -44,12 +44,33 @@ class UserRegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: AppEmail = Field(description="Email address registered to the account.")
+    identifier: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=255,
+        description=(
+            "New-client login value: account email address or school-issued student ID. "
+            "Provide exactly one of identifier or email."
+        ),
+    )
+    email: AppEmail | None = Field(
+        default=None,
+        description=(
+            "Legacy email field; use identifier for new clients. "
+            "Provide exactly one of identifier or email."
+        ),
+    )
     password: str = Field(..., description="Account password.")
     portal: Literal["student", "parent", "teacher", "administration"] | None = Field(
         default=None,
         description="Optional portal role required for this sign-in.",
     )
+
+    @model_validator(mode="after")
+    def has_one_login_identifier(self) -> "LoginRequest":
+        if (self.identifier is None) == (self.email is None):
+            raise ValueError("Provide either an account email or student ID.")
+        return self
 
 
 class RefreshTokenRequest(BaseModel):

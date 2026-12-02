@@ -9,7 +9,7 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false)
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="app-shell min-h-screen bg-background text-foreground">
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-20 hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl shadow-slate-950/10 transition-[width] duration-200 lg:block',
@@ -29,7 +29,7 @@ export function AppShell() {
             </div>
           </main>
           <footer className="border-t border-border/80 bg-white/80 px-4 py-4 text-center text-xs text-muted-foreground sm:px-6 lg:px-8">
-            RPS School Management <span aria-hidden="true">·</span> Frontend foundation
+            RPS School Roh <span aria-hidden="true">·</span> School management
           </footer>
         </div>
       </div>

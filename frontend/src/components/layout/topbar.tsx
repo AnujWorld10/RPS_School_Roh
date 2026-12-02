@@ -81,9 +81,9 @@ export function Topbar({ onToggleSidebar }: TopbarProps) {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Open account menu"
-          className="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="flex items-center gap-2 rounded-xl p-1.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
         >
-          <span className="flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-teal-100 text-primary shadow-inner">
             <UserRound aria-hidden="true" size={17} />
           </span>
           <span className="hidden sm:block">

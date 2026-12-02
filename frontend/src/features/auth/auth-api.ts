@@ -3,16 +3,17 @@ import { ApiError } from '@/lib/api/api-error'
 import type { SessionTokens } from '@/lib/api/token-store'
 
 export type LoginCredentials = {
+  identifier: string
   password: string
-  portal?: 'student' | 'parent' | 'teacher' | 'administration'
-} & (
-  | { email: string; student_id?: never }
-  | { student_id: string; email?: never }
-)
+}
 
-export type StudentPortalRegistration = {
+export type StudentPortalRegistrationVerification = {
   admission_id: string
   email: string
+  date_of_birth: string
+}
+
+export type StudentPortalRegistration = StudentPortalRegistrationVerification & {
   password: string
   confirm_password: string
 }
@@ -41,13 +42,10 @@ export type AuthenticatedUser = {
 }
 
 export async function loginRequest(credentials: LoginCredentials): Promise<SessionTokens> {
-  const isStudentIDLogin = 'student_id' in credentials
   const result = await requestData<LoginTokenResponse>({
     method: 'POST',
-    url: isStudentIDLogin ? '/auth/student/login' : '/auth/login',
-    data: isStudentIDLogin
-      ? { student_id: credentials.student_id, password: credentials.password }
-      : credentials,
+    url: '/auth/login',
+    data: credentials,
     skipAuthRefresh: true,
   })
 
@@ -69,6 +67,14 @@ export function registerStudentPortal(payload: StudentPortalRegistration) {
   return requestPublicData<StudentPortalRegistrationResult>({
     method: 'POST',
     url: '/auth/student/register',
+    data: payload,
+  })
+}
+
+export function verifyStudentPortalRegistration(payload: StudentPortalRegistrationVerification) {
+  return requestPublicData<{ verified: boolean }>({
+    method: 'POST',
+    url: '/auth/student/verify-registration',
     data: payload,
   })
 }

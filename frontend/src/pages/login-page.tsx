@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { SchoolScene } from '@/components/illustrations/school-scene'
 import { PublicSchoolNavigation } from '@/components/layout/public-school-navigation'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,16 +14,8 @@ import { toApiError } from '@/lib/api/api-error'
 import { useAuth } from '@/features/auth/auth-context'
 import { roleLandingPath } from '@/features/auth/permissions'
 
-const portalRoles = ['student', 'parent', 'teacher', 'administration'] as const
-type LoginPortal = (typeof portalRoles)[number]
-
-function getLoginPortal(search: string): LoginPortal | undefined {
-  const portal = new URLSearchParams(search).get('portal')
-  return portalRoles.find((role) => role === portal)
-}
-
 type LoginFormValues = {
-  email: string
+  identifier: string
   password: string
 }
 
@@ -45,36 +38,26 @@ export function LoginPage() {
   const [apiError, setApiError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const routeState = location.state as LoginLocationState | null
-  const portal = getLoginPortal(location.search)
   const loginSchema = z.object({
-    email: portal === 'student'
-      ? z.string().trim().min(1, 'Enter your student ID.')
-      : z.string().email('Enter a valid email address.'),
+    identifier: z.string().trim().min(1, 'Enter your email address or student ID.'),
     password: z.string().min(1, 'Password is required.'),
   })
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { identifier: '', password: '' },
   })
 
   const onSubmit = form.handleSubmit(async (credentials) => {
     setApiError(null)
     try {
-      await auth.login(
-        portal === 'student'
-          ? { student_id: credentials.email, password: credentials.password, portal }
-          : { email: credentials.email, password: credentials.password, portal },
-      )
+      const user = await auth.login({
+        identifier: credentials.identifier.trim(),
+        password: credentials.password,
+      })
       navigate(
         routeState?.from?.pathname
           ? safeReturnPath(routeState.from.pathname)
-          : portal === 'student'
-            ? '/portal/student'
-            : portal === 'parent'
-              ? '/portal/parent'
-              : portal === 'teacher'
-                ? '/portal/teacher'
-                : roleLandingPath(auth.user?.roles ?? []),
+          : roleLandingPath(user.roles),
         { replace: true },
       )
     } catch (error) {
@@ -97,24 +80,46 @@ export function LoginPage() {
           <PublicSchoolNavigation />
         </div>
       </header>
-      <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-3 text-teal-900">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-teal-900/20">
-            <GraduationCap aria-hidden="true" size={23} />
-          </span>
-          <span className="text-lg font-semibold text-slate-950">RPS School Management</span>
-        </div>
+      <main className="animate-enter mx-auto grid min-h-[calc(100vh-8rem)] w-full max-w-7xl items-center gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(24rem,0.9fr)] lg:gap-12 lg:px-8 lg:py-12">
+        <section className="relative hidden min-h-[610px] flex-col justify-between overflow-hidden rounded-[2rem] bg-[linear-gradient(145deg,#102945_0%,#145365_100%)] p-9 text-white shadow-2xl shadow-slate-950/15 lg:flex xl:p-12">
+          <div aria-hidden="true" className="absolute -right-24 -top-28 size-80 rounded-full border border-white/10" />
+          <div aria-hidden="true" className="absolute -right-8 -top-12 size-56 rounded-full border border-white/10" />
+          <div className="relative z-10 max-w-xl">
+            <div className="mb-10 flex items-center gap-3">
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-amber-300 text-slate-950 shadow-lg shadow-black/15">
+                <GraduationCap aria-hidden="true" size={24} />
+              </span>
+              <span>
+                <span className="block text-sm font-bold tracking-wide">RPS SCHOOL ROH</span>
+                <span className="mt-0.5 block text-xs text-teal-100/80">School management</span>
+              </span>
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">A place to learn and grow</p>
+            <h2 className="mt-4 font-heading text-3xl font-semibold leading-tight tracking-tight xl:text-4xl">
+              One school community, connected.
+            </h2>
+            <p className="mt-4 max-w-lg text-sm leading-6 text-slate-200">
+              Secure access for students, families, teachers, staff, and school administrators.
+            </p>
+          </div>
+          <SchoolScene className="school-scene-float relative z-10 mx-auto -my-3 w-full max-w-[440px] drop-shadow-2xl" />
+          <p className="relative z-10 text-xs text-slate-300">Sign in to continue to your school portal.</p>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <h1 className="font-heading text-xl font-medium leading-snug">Sign in</h1>
+        <div className="mx-auto w-full max-w-xl">
+          <div className="mb-6 flex items-center justify-center gap-3 lg:hidden">
+            <span className="flex size-11 items-center justify-center rounded-2xl bg-amber-300 text-slate-950 shadow-md shadow-amber-900/15">
+              <GraduationCap aria-hidden="true" size={23} />
+            </span>
+            <span className="text-lg font-semibold text-slate-950">RPS School Management</span>
+          </div>
+
+          <Card className="border-white/80 bg-white shadow-xl shadow-slate-950/10">
+          <CardHeader className="pb-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">RPS School Roh</p>
+            <h1 className="font-heading text-2xl font-semibold leading-snug tracking-tight">Sign in</h1>
               <CardDescription>
-              {portal === 'student'
-                ? 'Sign in with the student ID issued after admission and your password.'
-                : portal
-                    ? `Sign in to the ${portal === 'administration' ? 'administration' : portal} portal with your school account.`
-                    : 'Use your school management account to continue.'}
+              Sign in with your registered email address or school-issued student ID and password.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -142,22 +147,21 @@ export function LoginPage() {
 
             <form className="space-y-4" noValidate onSubmit={onSubmit}>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-slate-800" htmlFor="login-email">
-                  {portal === 'student' ? 'Student ID' : 'Email'}
+                <label className="text-sm font-medium text-slate-800" htmlFor="login-identifier">
+                  Email or student ID
                 </label>
                 <Input
                   autoComplete="username"
-                  aria-describedby={form.formState.errors.email ? 'login-email-error' : undefined}
-                  aria-invalid={Boolean(form.formState.errors.email)}
-                  id="login-email"
-                  inputMode={portal === 'student' ? 'text' : 'email'}
-                  placeholder={portal === 'student' ? 'RPS00001' : undefined}
-                  type={portal === 'student' ? 'text' : 'email'}
-                  {...form.register('email')}
+                  aria-describedby={form.formState.errors.identifier ? 'login-identifier-error' : undefined}
+                  aria-invalid={Boolean(form.formState.errors.identifier)}
+                  id="login-identifier"
+                  placeholder="Email address or RPS00001"
+                  type="text"
+                  {...form.register('identifier')}
                 />
-                {form.formState.errors.email ? (
-                  <p className="text-sm text-destructive" id="login-email-error">
-                    {form.formState.errors.email.message}
+                {form.formState.errors.identifier ? (
+                  <p className="text-sm text-destructive" id="login-identifier-error">
+                    {form.formState.errors.identifier.message}
                   </p>
                 ) : null}
               </div>
@@ -209,16 +213,14 @@ export function LoginPage() {
                 Sign in
               </Button>
             </form>
-            {portal === 'student' ? (
-              <p className="mt-5 text-center text-sm text-slate-600">
-                New student?{' '}
-                <Link className="font-semibold text-teal-800 underline" to="/student/register">
-                  Sign up with your admission details
-                </Link>
-              </p>
-            ) : null}
+            <p className="mt-5 text-center text-sm text-slate-600">
+              New student?{' '}
+              <Link className="font-semibold text-teal-800 underline" to="/student/register">
+                Sign up with your admission details
+              </Link>
+            </p>
           </CardContent>
-        </Card>
+          </Card>
         </div>
       </main>
     </div>

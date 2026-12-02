@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { academicStageContent } from './public-academic-stages'
 import { academicPages } from './public-school-pages'
 
 type AboutPageContent = {
@@ -87,65 +88,6 @@ const aboutPageContent: Record<string, AboutPageContent> = {
       { title: 'Thoughtful feedback', description: 'Help learners understand what they have achieved and identify their next steps.' },
       { title: 'Partnership with families', description: 'Keep communication respectful and focused on each student’s wellbeing and progress.' },
     ],
-  },
-}
-
-type AcademicStage = {
-  classes: string
-  introduction: string
-  learningGoals: { title: string; description: string }[]
-  learningAreas: string[]
-  experiences: string[]
-}
-
-const academicStageContent: Record<string, AcademicStage> = {
-  'Primary (Class I–V)': {
-    classes: 'Classes I–V',
-    introduction: 'A supportive stage for building strong learning habits, exploring core ideas, and developing confidence as a young learner.',
-    learningGoals: [
-      { title: 'Strong foundations', description: 'Develop early confidence in reading, writing, mathematical thinking, and communication.' },
-      { title: 'Curiosity and exploration', description: 'Use questions, observation, and practical activities to make sense of new ideas.' },
-      { title: 'Learning together', description: 'Practice listening, sharing ideas, and working cooperatively with classmates.' },
-      { title: 'Growing independence', description: 'Build organization, perseverance, and confidence in taking on new tasks.' },
-    ],
-    learningAreas: ['Language and literacy', 'Mathematical thinking', 'Science and discovery', 'Social understanding', 'Creative expression'],
-    experiences: ['Reading and storytelling', 'Hands-on investigations', 'Creative projects', 'Group discussion and presentation'],
-  },
-  'Middle School (Class VI–VIII)': {
-    classes: 'Classes VI–VIII',
-    introduction: 'A bridge into deeper subject learning, where students strengthen core knowledge and begin to take greater ownership of their progress.',
-    learningGoals: [
-      { title: 'Deeper understanding', description: 'Connect ideas across subjects and explain how students arrived at an answer.' },
-      { title: 'Critical thinking', description: 'Compare information, consider evidence, and develop reasoned points of view.' },
-      { title: 'Independent learning', description: 'Strengthen planning, study routines, research, and responsible use of resources.' },
-      { title: 'Communication and teamwork', description: 'Share ideas clearly and contribute thoughtfully to collaborative work.' },
-    ],
-    learningAreas: ['Languages and communication', 'Mathematics', 'Science and investigation', 'Humanities and society', 'Digital and creative learning'],
-    experiences: ['Research and inquiry projects', 'Experiments and demonstrations', 'Presentations and discussion', 'Collaborative problem-solving'],
-  },
-  'Secondary (Class IX–X)': {
-    classes: 'Classes IX–X',
-    introduction: 'A focused stage for consolidating subject knowledge, strengthening analytical skills, and preparing for important academic milestones.',
-    learningGoals: [
-      { title: 'Subject mastery', description: 'Strengthen understanding through regular practice, revision, and application.' },
-      { title: 'Analytical thinking', description: 'Interpret information, evaluate evidence, and solve increasingly complex problems.' },
-      { title: 'Effective study habits', description: 'Develop realistic plans for practice, review, and preparation for assessments.' },
-      { title: 'Future awareness', description: 'Reflect on interests and begin exploring possible next steps in learning.' },
-    ],
-    learningAreas: ['Languages and communication', 'Mathematical reasoning', 'Scientific thinking', 'Humanities and social understanding', 'Technology and applied learning'],
-    experiences: ['Structured revision and practice', 'Subject-based investigations', 'Research and written assignments', 'Guidance on study planning'],
-  },
-  'Senior Secondary (Class XI–XII)': {
-    classes: 'Classes XI–XII',
-    introduction: 'A transition toward advanced study, thoughtful subject choices, and preparation for further education and future goals.',
-    learningGoals: [
-      { title: 'Advanced learning', description: 'Engage deeply with the subjects and pathways offered by the school.' },
-      { title: 'Independent scholarship', description: 'Strengthen research, analysis, academic writing, and self-directed study.' },
-      { title: 'Purposeful preparation', description: 'Build consistent routines for assessments and future-study planning.' },
-      { title: 'Personal direction', description: 'Reflect on interests, strengths, and potential routes beyond school.' },
-    ],
-    learningAreas: ['School-approved subject pathways', 'Advanced subject study', 'Research and academic communication', 'Further-study and career exploration'],
-    experiences: ['Subject-focused projects', 'Independent research and presentations', 'Assessment preparation', 'Further-study planning'],
   },
 }
 
@@ -261,16 +203,16 @@ export function AcademicProgrammeInformation({ title }: { title: string }) {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <article className="rounded-2xl border border-teal-100 bg-teal-50/60 p-6 sm:p-7">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-800">Areas of learning</p>
-          <h2 className="mt-2 text-xl font-semibold text-slate-950">Explore, practice, understand</h2>
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-800">CBSE-aligned subject examples</p>
+          <h2 className="mt-2 text-xl font-semibold text-slate-950">Subjects and learning areas</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            The following learning areas are illustrative; actual subject offerings should be confirmed with the school.
+            These are representative subject examples, not a confirmed RPS timetable. Language choices, electives, and subject combinations depend on the school and grade.
           </p>
           <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-            {stage.learningAreas.map((area) => (
-              <li className="flex items-start gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-medium text-slate-700" key={area}>
+            {stage.subjectExamples.map((subject) => (
+              <li className="flex items-start gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-medium text-slate-700" key={subject}>
                 <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-teal-700" />
-                {area}
+                {subject}
               </li>
             ))}
           </ul>

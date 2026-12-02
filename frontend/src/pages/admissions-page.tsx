@@ -250,6 +250,8 @@ function AdmissionDetailDialog({
   const [enrollmentSection, setEnrollmentSection] = useState('')
   const [enrollmentAcademicYear, setEnrollmentAcademicYear] = useState('')
   const [enrollmentStream, setEnrollmentStream] = useState<'science' | 'commerce' | 'humanities' | null>(null)
+  const [enrollmentJoiningDate, setEnrollmentJoiningDate] = useState('')
+  const [enrollmentReportingTime, setEnrollmentReportingTime] = useState('')
   const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false)
   const enabled = open && admissionId !== null
   const admissionQuery = useQuery({
@@ -305,6 +307,7 @@ function AdmissionDetailDialog({
     mutationFn: () => {
       if (admissionId === null) throw new Error('Select an admission first.')
       if (!selectedEnrollmentClass) throw new Error('Select a section and academic year for enrollment.')
+      if (!enrollmentJoiningDate) throw new Error('Select the school joining date.')
       const seniorGrade = seniorGradeForClassName(selectedEnrollmentClass.name)
       if (seniorGrade !== null && enrollmentStream === null) {
         throw new Error(`Select a stream before enrolling into grade ${seniorGrade}.`)
@@ -312,11 +315,16 @@ function AdmissionDetailDialog({
       return admissionsApi.admissions.enroll(
         admissionId,
         selectedEnrollmentClass.id,
+        enrollmentJoiningDate,
         seniorGrade === null ? null : enrollmentStream,
+        enrollmentReportingTime.trim() || null,
       )
     },
     onSuccess: async (result) => {
-      setSuccessMessage(`Enrolled ${result.student_code}; roll number ${result.roll_number}.`)
+      setSuccessMessage(
+        `Enrolled ${result.student_code}; roll number ${result.roll_number}. `
+        + `School joining date: ${result.joining_date}.`,
+      )
       setErrorMessage(null)
       setEnrollmentDialogOpen(false)
       await Promise.all([
@@ -390,6 +398,8 @@ function AdmissionDetailDialog({
                       setEnrollmentSection('')
                       setEnrollmentAcademicYear('')
                       setEnrollmentStream(null)
+                      setEnrollmentJoiningDate('')
+                      setEnrollmentReportingTime('')
                       setEnrollmentDialogOpen(true)
                     }}
                     type="button"
@@ -400,9 +410,9 @@ function AdmissionDetailDialog({
                   <Dialog onOpenChange={setEnrollmentDialogOpen} open={enrollmentDialogOpen}>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Assign section for enrollment</DialogTitle>
+                        <DialogTitle>Assign enrollment details</DialogTitle>
                         <DialogDescription>
-                          Choose the section and academic year for {admission.class_name ?? 'the requested class'}. The parent did not select these; school staff assign them during enrollment.
+                          Choose the section, academic year, and management-assigned school joining date for {admission.class_name ?? 'the requested class'}. The joining date is required before confirming enrollment.
                         </DialogDescription>
                       </DialogHeader>
                       {!canReadClasses ? (
@@ -443,6 +453,25 @@ function AdmissionDetailDialog({
                           </label>
                         </div>
                       ) : <p className="text-sm text-amber-800">No active classes are available for this grade.</p>}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="grid gap-2 text-sm font-medium">
+                          School joining date
+                          <Input
+                            onChange={(event) => setEnrollmentJoiningDate(event.target.value)}
+                            required
+                            type="date"
+                            value={enrollmentJoiningDate}
+                          />
+                        </label>
+                        <label className="grid gap-2 text-sm font-medium">
+                          Reporting time (optional)
+                          <Input
+                            onChange={(event) => setEnrollmentReportingTime(event.target.value)}
+                            placeholder="For example, 8:30 AM"
+                            value={enrollmentReportingTime}
+                          />
+                        </label>
+                      </div>
                       {selectedEnrollmentClass && seniorGradeForClassName(selectedEnrollmentClass.name) !== null ? (
                         <label className="grid gap-2 text-sm font-medium">
                           Grade {seniorGradeForClassName(selectedEnrollmentClass.name)} stream
@@ -471,6 +500,7 @@ function AdmissionDetailDialog({
                         <Button
                           disabled={
                             !selectedEnrollmentClass
+                            || !enrollmentJoiningDate
                             || enrollmentMutation.isPending
                             || !documentsVerified
                             || (selectedEnrollmentClass !== undefined

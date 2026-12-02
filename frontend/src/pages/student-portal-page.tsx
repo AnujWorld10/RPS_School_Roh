@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Download, UserRound } from 'lucide-react'
+import { BookOpen, CalendarDays, Download, FileCheck2, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { SchoolScene } from '@/components/illustrations/school-scene'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/async-state'
 import { Input } from '@/components/ui/input'
@@ -40,7 +41,10 @@ function AdmissionFeeCard({ structure }: { structure: AdmissionFeeStructure }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Admission fee schedule</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <FileCheck2 aria-hidden="true" className="size-4 text-teal-800" />
+          Admission fee schedule
+        </CardTitle>
         <CardDescription>{structure.structure_name}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -70,7 +74,10 @@ function MonthlyFeeCard({ structure }: { structure: MonthlyFeeStructure }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Regular fee schedule</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <CalendarDays aria-hidden="true" className="size-4 text-teal-800" />
+          Regular fee schedule
+        </CardTitle>
         <CardDescription>
           {structure.structure_name} · annual schedule amounts, not payment balances
         </CardDescription>
@@ -138,6 +145,21 @@ export function StudentPortalPage() {
 
       {profile.data ? (
         <div className="grid gap-5">
+          <section
+            aria-labelledby="student-welcome-title"
+            className="animate-enter relative isolate min-h-48 overflow-hidden rounded-[1.75rem] bg-[linear-gradient(110deg,#153754_0%,#23666d_100%)] px-6 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-7"
+          >
+            <div className="relative z-10 max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">Your student portal</p>
+              <h2 className="mt-3 font-heading text-2xl font-semibold tracking-tight sm:text-3xl" id="student-welcome-title">
+                Welcome, {profile.data.first_name}
+              </h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-100">
+                Find your profile, subjects, published results, and the fee schedules assigned to your class.
+              </p>
+            </div>
+            <SchoolScene className="school-scene-float pointer-events-none absolute -bottom-3 right-0 hidden w-[min(40%,22rem)] opacity-95 sm:block" />
+          </section>
           <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
@@ -184,7 +206,8 @@ export function StudentPortalPage() {
 
           <section aria-labelledby="student-academics-heading" className="grid gap-4">
             <div>
-              <h2 className="font-heading text-lg font-semibold text-slate-950" id="student-academics-heading">
+              <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-slate-950" id="student-academics-heading">
+                <BookOpen aria-hidden="true" className="size-5 text-teal-800" />
                 Subjects and examination results
               </h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -211,7 +234,10 @@ export function StudentPortalPage() {
             {subjects.data ? (
               <Card>
                 <CardHeader>
-                  <CardTitle>My subjects</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpen aria-hidden="true" className="size-4 text-teal-800" />
+                    My subjects
+                  </CardTitle>
                   <CardDescription>Mandatory subjects and administration-confirmed elective selections.</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -235,7 +261,10 @@ export function StudentPortalPage() {
             {results.data ? (
               <Card>
                 <CardHeader>
-                  <CardTitle>Published results</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileCheck2 aria-hidden="true" className="size-4 text-teal-800" />
+                    Published results
+                  </CardTitle>
                   <CardDescription>Examination marks and grades appear after the school publishes them.</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -312,7 +341,8 @@ export function StudentPortalPage() {
 
           <section aria-labelledby="student-fees-heading" className="grid gap-4">
             <div>
-              <h2 className="font-heading text-lg font-semibold text-slate-950" id="student-fees-heading">
+              <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-slate-950" id="student-fees-heading">
+                <CalendarDays aria-hidden="true" className="size-5 text-teal-800" />
                 Fee details
               </h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -352,7 +382,10 @@ export function StudentPortalPage() {
                 ) : null}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Monthly fee document</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileCheck2 aria-hidden="true" className="size-4 text-teal-800" />
+                      Monthly fee document
+                    </CardTitle>
                     <CardDescription>
                       A fee PDF requires an official invoice and payment ledger for the selected month.
                     </CardDescription>

@@ -454,6 +454,9 @@ Settings are loaded via `app.core.config.Settings` (Pydantic Settings) from envi
 ### 5.1 Logging Configuration (Daily Files + Error-Only + Retention)
 
 Logging is configured centrally in `app.core.logging.setup.setup_logging()` and is controlled via environment variables:
+Records are queued to a background listener before being written to the configured sinks, so
+file I/O does not run in request handlers. The listener is drained and closed during application
+shutdown.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -502,6 +505,8 @@ python scripts/cleanup_logs.py
 | `015_admission_details` | `015_admission_details.py` | Add admission workflow details |
 | `016_subject_results_management` | `016_subject_results_management.py` | Add elective selections, configurable class offerings, examination components and marks, grading rules, results, and academic permissions |
 | `017_student_stream_grading` | `017_student_stream_grading_and_subject_results.py` | Add senior student streams, per-class grading scale assignments, and per-subject examination results |
+| `018_teacher_profiles_assignments` | `018_teacher_profiles_and_assignments.py` | Expand teacher profiles and class-teacher assignments |
+| `019_admission_joining_details` | `019_admission_joining_details.py` | Store the management-assigned admission joining date and optional reporting time |
 
 #### Migration Safety Notes (Important)
 
@@ -766,7 +771,7 @@ stateDiagram-v2
 3. Staff verifies each document
 4. When all verified → inquiry `DOCUMENT_VERIFICATION`, admission ready
 5. Staff approves admission → `APPROVED`
-6. Staff enrolls → student created, roll number assigned, `ADMISSION_SUCCESS`
+6. Staff selects the joining date (and optional reporting time) and enrolls → student created, roll number assigned, `ADMISSION_SUCCESS`
 
 ### 9.4 Employee Hiring Workflow
 
@@ -799,8 +804,10 @@ stateDiagram-v2
 - Enrollment requires an approved admission, all required documents verified, an active target
   class that is academically ready, and available class capacity. The parent-provided admission
   does not assign a section; staff select the target section during enrollment. Enrollment
-  creates the student and class/year roll number, links the student to the admission, and moves
-  the inquiry to `ADMISSION_SUCCESS`.
+  requires a management-assigned school joining date; reporting time is optional. It creates the
+  student and class/year roll number, links the student to the admission, and moves the inquiry to
+  `ADMISSION_SUCCESS`. The parent admission confirmation PDF displays the assigned date and
+  reporting time.
 - `INTERVIEW_FAIL`, `REJECTED`, and `ADMISSION_SUCCESS` are locked states for edits to the
   original inquiry. Reapplication, when allowed by the duplicate-key rule above, is a new
   inquiry rather than an edit to that locked record.
@@ -894,11 +901,11 @@ original PNGs remain unchanged). Notices provide search and category
 controls but currently show an empty state: no public notices API or approved notice content
 is configured. The Contact page uses clearly labeled demo placeholders; Events loads published
 events for the `public` and `all` audiences from the public API.
-The parent-portal service bar exposes `New inquiry` and `Student Admission`. Its `Sign in`
-menu links to Student, Parent, Teacher, Administration, and Staff Login, and includes a
-student registration link. Parent, teacher, administration, and staff login use the existing
-email/password endpoint; student login accepts the assigned student ID and password. The
-backend verifies the account has the selected role before issuing tokens.
+The public navigation provides one shared `Sign in` action and a separate student sign-up
+link. All account types use the same sign-in form: registered email for parents, teachers,
+staff, and administrators, or registered email / school-issued student ID for students. The
+backend identifies the account and returns its roles; the frontend then routes the user to the
+appropriate portal. Authorization remains enforced by the API.
 The backend's contact verification, workflow checks, validation, duplicate handling, and
 ingress rate limits remain authoritative. The admission API requires an active class catalog
 ID but has no public class-list endpoint; the portal therefore asks the parent to obtain the
@@ -906,18 +913,20 @@ numeric ID from the school instead of calling the permission-protected staff cla
 
 ### 9.5.5 Student, parent, teacher, and administration portals
 
-The four portal sign-in links are presentation choices, not separate authentication systems.
-`POST /api/v1/auth/login` accepts an optional `portal` value (`student`, `parent`, `teacher`,
-or `administration`) and rejects credentials that do not have the selected role. The API
-continues to enforce permissions independently of frontend route guards.
+The shared sign-in form uses `POST /api/v1/auth/login` without requiring users to choose a
+portal. New clients send an `identifier` containing an account email or school-issued student
+ID; the legacy `email` field and optional `portal` check remain supported for existing clients.
+The API continues to enforce permissions independently of frontend route guards.
 
-Student portal accounts are self-registered only for an active student linked to an approved,
-completed inquiry admission. The registration ID and normalized registered email must match
-that admission and enrolled student; one user can link to only one student. Student profile
-and fee-schedule endpoints scope directly by the authenticated user's student link. Parent
-access retains the existing relationship check: the account email and mobile must both match
-an originating inquiry linked to an enrolled student. Email OTP is not available because no
-email-delivery service is configured.
+Student portal sign-up first verifies the admission ID, registered email, and date of birth
+against an approved admission and active enrolled student using
+`POST /api/v1/auth/student/verify-registration`. Only after verification does the page open
+the password setup dialog. The account-creation endpoint independently checks the same
+details again, so verification cannot be bypassed by calling the endpoint directly. One user
+can link to only one student. Student profile and fee-schedule endpoints scope directly by the
+authenticated user's student link. Parent access retains the existing relationship check: the
+account email and mobile must both match an originating inquiry linked to an enrolled student.
+Email OTP is not available because no email-delivery service is configured.
 
 Student IDs use the school-wide sequential format `RPS` plus five digits. A database sequence
 row is locked and incremented inside the enrollment transaction. Once enrollment succeeds,
@@ -1138,6 +1147,7 @@ Logs are written to:
 
 - **daily files** under `logs/` (recommended for local ops and server environments)
 - optionally to **stdout** (recommended for containerized deployments + log shipping)
+- a background queue between application code and output handlers
 
 ### 11.2 Daily Log Files (Current Implementation)
 
@@ -1153,14 +1163,17 @@ If a daily file does not exist, it is created automatically. If it exists, new l
 The JSON formatter includes:
 
 - timestamp, level, logger, message
+- module and application environment
 - **endpoint name**, method, path template, request_id
+- authenticated user ID when available
 - file, line, function
 - duration_ms, status_code (for request completion logs)
-- exception type and stack frames for exception logs; exception messages are omitted to avoid recording submitted data
+- exception type, safe summary, and traceback frames for unexpected exceptions; SQLAlchemy
+  diagnostics include only safe error codes and constraint names, never SQL parameters
 - action, entity type/id, actor ID, and request context for committed service operations; audit old/new values are not copied into technical logs
 
 Unmatched routes use a fixed path marker rather than the raw URL path. Failed public inquiry credential checks are logged with the action and request context only; inquiry codes and contact details are not included.
-Expected 4xx validation/business responses are not separately warning-logged; completed requests remain at `INFO`, while 5xx responses and unexpected exceptions are logged at `ERROR`.
+Expected validation responses are not separately warning-logged. Expected business conflicts are logged at `WARNING`; unexpected database and application failures are logged at `ERROR`. The request-completion event records the HTTP status separately to avoid duplicating exception logs.
 
 ### 11.4 Request/Response Logging
 
@@ -1169,8 +1182,12 @@ Request lifecycle events are produced by `RequestIDMiddleware`:
 - `request.received`
 - `request.completed`
 
-Unexpected exceptions and database integrity failures are logged once by the global exception handlers with stack frames. Audit writes remain in the corresponding service transaction and are kept separate from technical logs and inquiry status history.
+Unexpected exceptions and database failures are logged once by the global exception handlers with traceback frames. Duplicate-key violations are warning-level `409` conflicts; other integrity failures remain errors rather than being assumed to be business conflicts. Database connection failures return `503`, and internal database details are not returned to clients. Audit writes remain in the corresponding service transaction and are kept separate from technical logs and inquiry status history.
 Service-operation events are queued alongside audited state changes and emitted only after the owning transaction commits; rolled-back changes do not produce success events. Authentication failures record only the action and request context, never submitted identifiers, passwords, or tokens. Read-only calls and expected validation/conflict responses do not generate additional service warnings.
+
+Request IDs are stored in request-scoped context and attached to logs from middleware through
+service and exception handling. SQLAlchemy engines hide bound parameters. Log output failures
+are reported without echoing the original record or preventing the application from serving.
 
 ### 11.5 Audit Logging (Database)
 

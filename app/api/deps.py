@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AuthorizationException, TokenInvalidException
+from app.core.logging.context import set_current_user_id
 from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.user import User
@@ -17,6 +18,7 @@ security_scheme = HTTPBearer(auto_error=False)
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security_scheme)],
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
 ) -> User:
     if credentials is None or not credentials.credentials:
         raise TokenInvalidException("Valid access token is required")
@@ -24,6 +26,8 @@ def get_current_user(
     if payload.get("type") not in (None, "access"):
         raise TokenInvalidException("Valid access token is required")
     user = AuthService(db).get_current_user(int(payload["sub"]))
+    request.state.user_id = user.id
+    set_current_user_id(user.id)
     return user
 
 

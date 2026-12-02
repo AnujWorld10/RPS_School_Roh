@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BookOpen, BookOpenCheck, CalendarDays, ClipboardCheck, FileCheck2, School } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ClassRecordSelector } from '@/components/school/class-record-selector'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -580,7 +581,10 @@ export function AcademicsPage() {
         <div className="mt-5 grid gap-5">
           <Card>
             <CardHeader>
-              <CardTitle>Class selection</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <School aria-hidden="true" className="size-4 text-teal-800" />
+                Class selection
+              </CardTitle>
               <CardDescription>Select the grade, section, and academic year separately.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -602,7 +606,10 @@ export function AcademicsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Subject offerings and teachers</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpenCheck aria-hidden="true" className="size-4 text-teal-800" />
+                Subject offerings and teachers
+              </CardTitle>
               <CardDescription>Define mandatory and elective subjects independently for each section and year.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -698,7 +705,10 @@ export function AcademicsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Student elective selections</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen aria-hidden="true" className="size-4 text-teal-800" />
+                Student elective selections
+              </CardTitle>
               <CardDescription>Selections are recorded against the student's class and academic year.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
@@ -754,7 +764,10 @@ export function AcademicsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Create examination</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <CalendarDays aria-hidden="true" className="size-4 text-teal-800" />
+                Create examination
+              </CardTitle>
               <CardDescription>Configure each paper with theory, practical, and internal components as needed.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -876,7 +889,10 @@ export function AcademicsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Manage examinations and marks</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <FileCheck2 aria-hidden="true" className="size-4 text-teal-800" />
+                Manage examinations and marks
+              </CardTitle>
               <CardDescription>Marks are checked against each component maximum. Publishing locks normal edits.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-5">
@@ -1097,7 +1113,10 @@ export function AcademicsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Class grading scale</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardCheck aria-hidden="true" className="size-4 text-teal-800" />
+                Class grading scale
+              </CardTitle>
               <CardDescription>
                 Grades use the selected class scale. Ranges must cover 0–100 without gaps or overlaps;
                 a new scale starts with the default ranges.

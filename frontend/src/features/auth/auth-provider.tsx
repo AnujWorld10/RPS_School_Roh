@@ -64,7 +64,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     isLoggingOut: logoutMutation.isPending,
     sessionExpired: session.endReason === 'expired',
     login: async (credentials) => {
-      await loginMutation.mutateAsync(credentials)
+      return loginMutation.mutateAsync(credentials)
     },
     logout: async () => {
       await logoutMutation.mutateAsync()

@@ -156,7 +156,7 @@ describe('authentication routing', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the public admission portal' })).toHaveAttribute('href', '/apply')
-    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email or student ID')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'School website' })).toBeInTheDocument()
   })
@@ -168,7 +168,7 @@ describe('authentication routing', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument()
+    expect(await screen.findByText('Enter your email address or student ID.')).toBeInTheDocument()
     expect(screen.getByText('Password is required.')).toBeInTheDocument()
   })
 })

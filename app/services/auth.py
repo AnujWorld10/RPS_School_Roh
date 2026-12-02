@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 
 from fastapi import Request
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.exceptions import (
@@ -22,8 +23,10 @@ from app.core.security import (
     verify_password,
 )
 from app.core.transactions import transaction
-from app.models.enums import UserStatus
+from app.models.enums import StudentStatus, UserStatus
 from app.models.refresh_token import RefreshToken
+from app.models.role import Role
+from app.models.student import Student
 from app.models.user import User
 from app.repositories.tokens import RefreshTokenRepository
 from app.repositories.users import RoleRepository, UserRepository
@@ -121,10 +124,27 @@ class AuthService:
             return user
 
     def login(self, payload: LoginRequest, request: Request) -> dict:
-        user = self.users.get_by_email(payload.email)
+        identifier = (payload.identifier or str(payload.email)).strip()
+        if "@" in identifier:
+            user = self.users.get_by_email(identifier.casefold())
+        else:
+            student = self.session.scalar(
+                select(Student)
+                .where(
+                    Student.student_code == identifier.upper(),
+                    Student.deleted_at.is_(None),
+                    Student.status == StudentStatus.ACTIVE.value,
+                )
+                .options(
+                    joinedload(Student.portal_user)
+                    .selectinload(User.roles)
+                    .selectinload(Role.permissions)
+                )
+            )
+            user = student.portal_user if student else None
         if not user or not verify_password(payload.password, user.password_hash):
             log_authentication_failure(request, "login")
-            raise AuthenticationException("Invalid email or password")
+            raise AuthenticationException("Invalid email, student ID, or password.")
         if user.status != UserStatus.ACTIVE.value:
             log_authentication_failure(request, "login")
             raise AuthenticationException("User account is not active")

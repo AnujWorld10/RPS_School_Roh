@@ -494,7 +494,12 @@ def test_enrollment_revalidates_documents_inside_transaction(db_session):
     db_session.commit()
 
     with pytest.raises(BusinessRuleException, match="All required documents"):
-        EnrollmentService(db_session).enroll_student(admission.id, 1, _request())
+        EnrollmentService(db_session).enroll_student(
+            admission.id,
+            1,
+            _request(),
+            joining_date=date(2027, 4, 15),
+        )
 
 
 def test_student_class_assignment_updates_authoritative_and_legacy_fields(db_session):

@@ -105,6 +105,8 @@ describe('admission lifecycle pages', () => {
       class_name: '5th Grade',
       section: null,
       academic_year: '2026-2027',
+      joining_date: null,
+      reporting_time: null,
       status: 'approved',
       permanent_address: null,
       student_aadhaar_masked: null,
@@ -147,6 +149,8 @@ describe('admission lifecycle pages', () => {
       class_id: 9,
       section: 'B',
       academic_year: '2025-2026',
+      joining_date: '2027-04-15',
+      reporting_time: null,
       roll_number: 1,
       stream: null,
     })
@@ -167,9 +171,18 @@ describe('admission lifecycle pages', () => {
     expect(sectionSelect).toBeDisabled()
     await user.selectOptions(yearSelect, '2025-2026')
     await user.selectOptions(sectionSelect, 'B')
+    const joiningDateInput = screen.getByLabelText('School joining date')
+    expect(screen.getByRole('button', { name: 'Confirm enrollment' })).toBeDisabled()
+    fireEvent.change(joiningDateInput, { target: { value: '2027-04-15' } })
     await user.click(screen.getByRole('button', { name: 'Confirm enrollment' }))
 
-    await waitFor(() => expect(enroll).toHaveBeenCalledWith(admission.id, 9, null))
+    await waitFor(() => expect(enroll).toHaveBeenCalledWith(
+      admission.id,
+      9,
+      '2027-04-15',
+      null,
+      null,
+    ))
   })
 
   it('rejects a future inquiry date of birth before sending the request', async () => {
@@ -426,6 +439,8 @@ describe('admission lifecycle pages', () => {
       class_id: 2,
       section: 'A',
       academic_year: '2026-2027',
+      joining_date: null,
+      reporting_time: null,
       status: 'submitted',
       permanent_address: null,
       temporary_address: null,

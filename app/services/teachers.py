@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.database_errors import classify_database_exception
 from app.core.exceptions import (
     AuthorizationException,
     BusinessRuleException,
@@ -403,6 +404,8 @@ class TeacherService:
                     request=request,
                 )
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             raise ConflictException("Teacher is already assigned to this class subject") from exc
 
     def remove_class_subject(

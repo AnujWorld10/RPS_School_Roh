@@ -10,6 +10,7 @@ from app.schemas.fees import AdmissionFeeStructureResponse, MonthlyFeeStructureR
 class StudentPortalRegistrationRequest(BaseModel):
     admission_id: str = Field(..., min_length=1, max_length=50)
     email: AppEmail
+    date_of_birth: date
     password: str = Field(..., min_length=8, max_length=128)
     confirm_password: str = Field(..., min_length=8, max_length=128)
 
@@ -18,6 +19,12 @@ class StudentPortalRegistrationRequest(BaseModel):
         if self.password != self.confirm_password:
             raise ValueError("Password and confirmation do not match.")
         return self
+
+
+class StudentPortalRegistrationVerificationRequest(BaseModel):
+    admission_id: str = Field(..., min_length=1, max_length=50)
+    email: AppEmail
+    date_of_birth: date
 
 
 class StudentPortalLoginRequest(BaseModel):

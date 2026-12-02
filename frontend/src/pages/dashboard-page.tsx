@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
+  ArrowRight,
   BookOpen,
   CalendarClock,
   ClipboardList,
@@ -10,10 +11,10 @@ import {
   Users,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { SchoolScene } from '@/components/illustrations/school-scene'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/async-state'
-import { PageHeader } from '@/components/ui/page-header'
 import { useAuth } from '@/features/auth/auth-context'
 import { admissionsApi, type Admission, type Inquiry } from '@/features/admissions/admissions-api'
 import { dashboardApi, type DashboardAdmissionStatus, type DashboardSummary } from '@/features/dashboard/dashboard-api'
@@ -37,6 +38,7 @@ type MetricDefinition = {
   key: SummaryMetricKey
   label: string
   permission: string
+  href: string | null
   icon: typeof Users
   description?: string
 }
@@ -59,12 +61,26 @@ function MetricCard({
   onRetry: () => void
 }) {
   const Icon = metric.icon
-  return (
-    <Card className="border border-border/80 border-t-2 border-t-primary/70 bg-white shadow-md shadow-slate-900/5 transition-shadow hover:shadow-lg hover:shadow-slate-900/10">
-      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{metric.label}</CardTitle>
-        <span className="flex size-9 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
-          <Icon aria-hidden="true" className="size-[18px]" />
+  const borderTone = metric.key === 'pending_admission_count'
+    ? 'border-t-amber-400'
+    : metric.key === 'upcoming_interview_count'
+      ? 'border-t-teal-500'
+      : 'border-t-primary/70'
+  const iconTone = metric.key === 'pending_admission_count'
+    ? 'bg-amber-50 text-amber-800'
+    : metric.key === 'upcoming_interview_count'
+      ? 'bg-teal-50 text-teal-800'
+      : 'bg-primary/5 text-primary'
+
+  const card = (
+    <Card
+      className={`h-full border-t-2 shadow-sm transition-all duration-200 group-hover/metric:-translate-y-0.5 group-hover/metric:shadow-md ${borderTone}`}
+      size="sm"
+    >
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-1">
+        <CardTitle className="text-xs font-medium text-muted-foreground sm:text-sm">{metric.label}</CardTitle>
+        <span className={`flex size-9 items-center justify-center rounded-xl ${iconTone}`}>
+          <Icon aria-hidden="true" className="size-4" />
         </span>
       </CardHeader>
       <CardContent>
@@ -79,12 +95,29 @@ function MetricCard({
           <p className="text-sm text-slate-500">Not provided by the API.</p>
         ) : (
           <>
-            <p className="text-3xl font-semibold tracking-tight">{formatCount(value)}</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-2xl font-semibold tracking-tight">{formatCount(value)}</p>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover/metric:translate-x-1"
+              />
+            </div>
             {metric.description ? <p className="mt-1 text-xs text-slate-500">{metric.description}</p> : null}
           </>
         )}
       </CardContent>
     </Card>
+  )
+
+  if (error || !metric.href) return card
+
+  return (
+    <Link
+      className="group/metric block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      to={metric.href}
+    >
+      {card}
+    </Link>
   )
 }
 
@@ -103,7 +136,10 @@ function RecentInquiries({
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <div>
-          <CardTitle>Recent inquiries</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <ClipboardList aria-hidden="true" className="size-4 text-teal-800" />
+            Recent inquiries
+          </CardTitle>
           <p className="mt-1 text-sm text-slate-500">Latest records returned by the inquiry list API.</p>
         </div>
         <Link
@@ -149,7 +185,10 @@ function UpcomingInterviews({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Upcoming interviews</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <CalendarClock aria-hidden="true" className="size-4 text-teal-800" />
+          Upcoming interviews
+        </CardTitle>
         <p className="text-sm text-slate-500">Next scheduled interviews · school local time ({timezone})</p>
       </CardHeader>
       <CardContent>
@@ -182,25 +221,37 @@ function UpcomingInterviews({
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const today = new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date())
   const permissions = new Set(user?.permissions ?? [])
   const canReadInquiries = permissions.has('inquiries.read')
   const canReadAdmissions = permissions.has('admissions.read')
   const canReadInterviews = permissions.has('interviews.read')
   const canReadUpcomingInterviewDetails = canReadInterviews && canReadInquiries
   const metrics: MetricDefinition[] = [
-    { key: 'student_count', label: 'Students', permission: 'students.read', icon: GraduationCap },
-    { key: 'teacher_count', label: 'Teachers', permission: 'teachers.read', icon: Users },
-    { key: 'class_count', label: 'Classes', permission: 'classes.read', icon: School },
-    { key: 'subject_count', label: 'Subjects', permission: 'subjects.read', icon: BookOpen },
-    { key: 'inquiry_count', label: 'Inquiries', permission: 'inquiries.read', icon: ClipboardList },
+    { key: 'student_count', label: 'Students', permission: 'students.read', href: '/students', icon: GraduationCap },
+    { key: 'teacher_count', label: 'Teachers', permission: 'teachers.read', href: '/teachers', icon: Users },
+    { key: 'class_count', label: 'Classes', permission: 'classes.read', href: '/classes', icon: School },
+    { key: 'subject_count', label: 'Subjects', permission: 'subjects.read', href: '/subjects', icon: BookOpen },
+    { key: 'inquiry_count', label: 'Inquiries', permission: 'inquiries.read', href: '/inquiries', icon: ClipboardList },
     {
       key: 'pending_admission_count',
       label: 'Pending admissions',
       permission: 'admissions.read',
+      href: '/admissions',
       icon: FileCheck2,
       description: 'Draft, submitted, documents pending, or in document review.',
     },
-    { key: 'upcoming_interview_count', label: 'Upcoming interviews', permission: 'interviews.read', icon: CalendarClock },
+    {
+      key: 'upcoming_interview_count',
+      label: 'Upcoming interviews',
+      permission: 'interviews.read',
+      href: canReadInquiries ? '/interviews' : null,
+      icon: CalendarClock,
+    },
   ]
   const visibleMetrics = metrics.filter((metric) => permissions.has(metric.permission))
   const canReadAnyDashboardMetric = visibleMetrics.length > 0
@@ -231,11 +282,27 @@ export function DashboardPage() {
   ].filter((item) => permissions.has(item.permission) && (item.href !== '/interviews' || canReadInquiries))
 
   return (
-    <div className="grid gap-6">
-      <PageHeader
-        description="Live counts are read from the school management APIs and limited to the data your account can access."
-        title="Dashboard"
-      />
+    <div className="animate-enter grid gap-6">
+      <section className="relative isolate min-h-56 overflow-hidden rounded-[1.75rem] bg-[linear-gradient(110deg,#112a48_0%,#174b60_100%)] px-6 py-7 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-9">
+        <div aria-hidden="true" className="absolute -right-16 -top-32 size-80 rounded-full border border-white/10" />
+        <div aria-hidden="true" className="absolute -right-3 -top-20 size-56 rounded-full border border-white/10" />
+        <div className="relative z-10 max-w-2xl">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-100">
+            <School aria-hidden="true" className="size-4" />
+            School overview <span aria-hidden="true">·</span> {today}
+          </p>
+          <h1 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+            Dashboard
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">
+            Welcome back{user?.first_name ? `, ${user.first_name}` : ''}. Your school activity, admissions, and day-to-day operations in one place.
+          </p>
+          <p className="mt-4 text-xs leading-5 text-slate-300">
+            Summary data is limited to the information your account is allowed to access.
+          </p>
+        </div>
+        <SchoolScene className="pointer-events-none absolute -bottom-4 right-0 hidden w-[min(42%,25rem)] opacity-95 sm:block" />
+      </section>
       {!canReadAnyDashboardMetric ? (
         <EmptyState title="No dashboard metrics available" description="Your account does not have permission to read the school or admissions summary APIs." />
       ) : (
@@ -243,7 +310,7 @@ export function DashboardPage() {
           {summaryQuery.error ? (
             <ErrorState title="Dashboard summary unavailable" description={toApiError(summaryQuery.error).message} onRetry={() => void summaryQuery.refetch()} />
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleMetrics.map((metric) => (
               <MetricCard
                 error={summaryQuery.error}
@@ -284,17 +351,24 @@ export function DashboardPage() {
           </div>
           {quickLinks.length > 0 ? (
             <section aria-labelledby="dashboard-quick-links" className="grid gap-3">
-              <h2 className="text-lg font-semibold" id="dashboard-quick-links">Quick access</h2>
-              <div className="flex flex-wrap gap-3">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight" id="dashboard-quick-links">Quick access</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Jump to the areas available to your account.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {quickLinks.map((item) => {
                   const Icon = item.icon
                   return (
                     <Link
-                      className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-border bg-white px-2.5 text-sm font-medium shadow-sm transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border/80 bg-white px-4 py-3 text-sm font-medium shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       key={item.href}
                       to={item.href}
                     >
-                      <Icon aria-hidden="true" />{item.label}
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary/70 text-primary transition-colors group-hover:bg-primary group-hover:text-white">
+                        <Icon aria-hidden="true" className="size-[18px]" />
+                      </span>
+                      <span className="flex-1">{item.label}</span>
+                      <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
                     </Link>
                   )
                 })}
