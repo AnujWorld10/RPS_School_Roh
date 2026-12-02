@@ -7,7 +7,7 @@ export function LoadingState({ label = 'Loading' }: { label?: string }) {
   return (
     <div
       aria-live="polite"
-      className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center"
+      className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-white p-8 text-center shadow-sm"
       role="status"
     >
       <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-primary" />
@@ -26,8 +26,8 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex min-h-56 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center">
-      <span className="mb-4 inline-flex size-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+    <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-white p-8 text-center shadow-sm">
+      <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl bg-secondary/70 text-primary">
         <Inbox aria-hidden="true" size={20} />
       </span>
       <h2 className="text-sm font-semibold text-slate-900">{title}</h2>

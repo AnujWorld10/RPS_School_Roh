@@ -8,8 +8,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.core.database_errors import classify_database_exception
 from app.core.handlers import register_exception_handlers
-from app.core.logging import setup_logging
+from app.core.logging import setup_logging, shutdown_logging
 from app.core.middleware import RequestIDMiddleware
 from app.core.responses import error_response, success_response
 from app.db.seed import seed_database
@@ -22,9 +23,12 @@ logger = logging.getLogger("app.health")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     setup_logging()
-    if settings.app_env != "test" and settings.seed_on_startup:
-        seed_database()
-    yield
+    try:
+        if settings.app_env != "test" and settings.seed_on_startup:
+            seed_database()
+        yield
+    finally:
+        shutdown_logging()
 
 
 app = FastAPI(
@@ -50,8 +54,18 @@ app.include_router(api_router, prefix=settings.api_v1_prefix)
 def _readiness_response(request: Request) -> JSONResponse | dict:
     try:
         database_available = check_database_connection()
-    except SQLAlchemyError:
-        logger.exception("readiness check failed: database unavailable")
+    except SQLAlchemyError as exc:
+        failure = classify_database_exception(exc)
+        logger.error(
+            "readiness check failed: database unavailable",
+            exc_info=(type(exc), exc, exc.__traceback__),
+            extra={
+                "event": "database.readiness_failed",
+                "database_category": failure.kind,
+                "database_error_code": failure.code,
+                "constraint": failure.constraint,
+            },
+        )
         database_available = False
     if not database_available:
         return JSONResponse(

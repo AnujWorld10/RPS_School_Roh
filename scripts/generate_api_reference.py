@@ -562,6 +562,12 @@ def sample_value(
 
 
 def request_example(schema: dict[str, Any], components: dict[str, Any]) -> Any:
+    reference = schema.get("$ref", "")
+    if reference.endswith("/LoginRequest"):
+        return {
+            "identifier": "RPS00001",
+            "password": "ExamplePassword!2026",
+        }
     return sample_value(schema, components)
 
 

@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from time import time_ns
 
@@ -176,16 +177,30 @@ def test_parent_submits_encrypted_details_documents_and_receives_admission_lette
     )
     db_session.add(enrollment_section)
     db_session.commit()
-    enrolled = client.post(
+    missing_joining_date = client.post(
         f"/api/v1/inquiry-admissions/{admission.id}/enroll",
         headers=auth_headers,
         json={"class_id": enrollment_section.id},
+    )
+    assert missing_joining_date.status_code == 422
+
+    enrolled = client.post(
+        f"/api/v1/inquiry-admissions/{admission.id}/enroll",
+        headers=auth_headers,
+        json={
+            "class_id": enrollment_section.id,
+            "joining_date": "2027-04-15",
+            "reporting_time": "8:30 AM",
+        },
     )
     assert enrolled.status_code == 201, enrolled.text
     student_code = enrolled.json()["data"]["student_code"]
     assert enrolled.json()["data"]["section"] == "B"
     assert enrolled.json()["data"]["class_id"] == enrollment_section.id
     assert enrolled.json()["data"]["academic_year"] == "2025-2026"
+    assert enrolled.json()["data"]["joining_date"] == "2027-04-15"
+    assert enrolled.json()["data"]["reporting_time"] == "8:30 AM"
+    assert admission.joining_date == date(2027, 4, 15)
 
     status_response = client.get(
         f"/api/v1/public/student/inquiry/status/{inquiry.inquiry_code}",
@@ -214,6 +229,7 @@ def test_parent_submits_encrypted_details_documents_and_receives_admission_lette
     assert letter.status_code == 200
     assert letter.headers["content-type"] == "application/pdf"
     assert letter.content.startswith(b"%PDF")
+    assert len(re.findall(rb"/Type\s*/Page\b", letter.content)) == 1
     assert b"012345678901" not in letter.content
     assert b"987654321098" not in letter.content
 

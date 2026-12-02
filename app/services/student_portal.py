@@ -1,8 +1,11 @@
+from datetime import date
+
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.core.database_errors import classify_database_exception
 from app.core.exceptions import AuthenticationException, ConflictException, NotFoundException
 from app.core.logging.service_events import log_authentication_failure
 from app.core.security import hash_password, validate_password_strength
@@ -21,11 +24,15 @@ from app.schemas.student_portal import (
     StudentPortalProfileResponse,
     StudentPortalRegistrationRequest,
     StudentPortalRegistrationResponse,
+    StudentPortalRegistrationVerificationRequest,
 )
 from app.services.audit import AuditService
 from app.services.auth import AuthService
 
-_INVALID_REGISTRATION = "Admission ID, email, or admission status is invalid."
+_INVALID_REGISTRATION = (
+    "Admission details could not be verified. Check your admission ID, registered email, "
+    "and date of birth."
+)
 _DUPLICATE_REGISTRATION = "A student portal account cannot be created for these details."
 _FEES_UNAVAILABLE_MESSAGE = (
     "Fee schedules are shown below when configured. The school has not enabled fee invoices "
@@ -50,26 +57,13 @@ class StudentPortalService:
         email = payload.email.strip().casefold()
         try:
             with transaction(self.session):
-                admission = self.session.scalar(
-                    select(InquiryAdmission)
-                    .where(InquiryAdmission.admission_code == admission_id)
-                    .options(
-                        joinedload(InquiryAdmission.student),
-                        joinedload(InquiryAdmission.inquiry),
-                    )
-                    .with_for_update()
+                student = self._find_registration_student(
+                    admission_id,
+                    email,
+                    payload.date_of_birth,
+                    lock=True,
                 )
-                student = admission.student if admission else None
-                if (
-                    admission is None
-                    or admission.status != AdmissionStatus.APPROVED.value
-                    or student is None
-                    or student.deleted_at is not None
-                    or student.status != StudentStatus.ACTIVE.value
-                    or student.student_code != admission.admission_code
-                    or student.email is None
-                    or student.email.strip().casefold() != email
-                ):
+                if student is None:
                     log_authentication_failure(request, "student_portal_registration")
                     raise AuthenticationException(_INVALID_REGISTRATION)
                 if student.user_id is not None or self.users.email_exists(email):
@@ -106,7 +100,62 @@ class StudentPortalService:
                     email=user.email,
                 )
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             raise ConflictException(_DUPLICATE_REGISTRATION) from exc
+
+    def verify_registration(
+        self,
+        payload: StudentPortalRegistrationVerificationRequest,
+        request: Request,
+    ) -> dict[str, bool]:
+        normalized_email = payload.email.strip().casefold()
+        student = self._find_registration_student(
+            payload.admission_id.strip().upper(),
+            normalized_email,
+            payload.date_of_birth,
+            lock=False,
+        )
+        if (
+            student is None
+            or student.user_id is not None
+            or self.users.email_exists(normalized_email)
+        ):
+            log_authentication_failure(request, "student_portal_registration_verification")
+            raise AuthenticationException(_INVALID_REGISTRATION)
+        return {"verified": True}
+
+    def _find_registration_student(
+        self,
+        admission_id: str,
+        email: str,
+        date_of_birth: date,
+        *,
+        lock: bool,
+    ) -> Student | None:
+        statement = (
+            select(InquiryAdmission)
+            .where(
+                InquiryAdmission.admission_code == admission_id,
+                InquiryAdmission.status == AdmissionStatus.APPROVED.value,
+            )
+            .options(joinedload(InquiryAdmission.student))
+        )
+        if lock:
+            statement = statement.with_for_update()
+        admission = self.session.scalar(statement)
+        student = admission.student if admission else None
+        if (
+            student is None
+            or student.deleted_at is not None
+            or student.status != StudentStatus.ACTIVE.value
+            or student.student_code != admission.admission_code
+            or student.email is None
+            or student.email.strip().casefold() != email
+            or student.date_of_birth != date_of_birth
+        ):
+            return None
+        return student
 
     def login(self, student_id: str, password: str, request: Request) -> dict:
         student = self.session.scalar(

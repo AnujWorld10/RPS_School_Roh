@@ -2,6 +2,7 @@ from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.database_errors import classify_database_exception
 from app.core.exceptions import BusinessRuleException, ConflictException, NotFoundException
 from app.core.pagination import PaginatedResult, PaginationParams
 from app.core.transactions import transaction
@@ -53,6 +54,8 @@ class SubjectService:
                 )
                 return subject
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             raise ConflictException("Subject code already exists", field="code") from exc
 
     def list(
@@ -110,6 +113,8 @@ class SubjectService:
             try:
                 self.repo.update(subject)
             except IntegrityError as exc:
+                if classify_database_exception(exc).kind != "duplicate":
+                    raise
                 raise ConflictException("Subject code already exists", field="code") from exc
             self.audit.log(
                 action="subject.update",

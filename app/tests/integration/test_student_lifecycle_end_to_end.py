@@ -384,7 +384,10 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
     enrolled = client.post(
         f"/api/v1/inquiry-admissions/{admission.id}/enroll",
         headers=auth_headers,
-        json={"class_id": enrollment_class.id},
+        json={
+            "class_id": enrollment_class.id,
+            "joining_date": "2027-04-15",
+        },
     )
     assert enrolled.status_code == 201, enrolled.text
     enrollment_data = enrolled.json()["data"]
@@ -396,6 +399,7 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
     assert enrollment_data["class_id"] == enrollment_class.id
     assert enrollment_data["section"] == "B"
     assert enrollment_data["academic_year"] == "2025-2026"
+    assert enrollment_data["joining_date"] == "2027-04-15"
     assert isinstance(enrollment_data["roll_number"], int)
     assert enrollment_data["roll_number"] > 0
 
@@ -436,6 +440,7 @@ def test_student_lifecycle_from_public_inquiry_to_student_portal(
     registration_payload = {
         "admission_id": enrollment_data["student_code"].lower(),
         "email": inquiry_payload["email"],
+        "date_of_birth": inquiry_payload["dob"],
         "password": "StrongStudent@123",
         "confirm_password": "StrongStudent@123",
     }

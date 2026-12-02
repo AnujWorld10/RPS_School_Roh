@@ -8,7 +8,7 @@ export type AuthContextValue = {
   isLoggingIn: boolean
   isLoggingOut: boolean
   sessionExpired: boolean
-  login: (credentials: LoginCredentials) => Promise<void>
+  login: (credentials: LoginCredentials) => Promise<AuthenticatedUser>
   logout: () => Promise<void>
 }
 

@@ -182,6 +182,8 @@ export type Admission = {
   class_name?: string | null
   section: string | null
   academic_year: string
+  joining_date: string | null
+  reporting_time: string | null
   status: 'draft' | 'submitted' | 'document_pending' | 'document_verification' | 'approved' | 'rejected'
   permanent_address: string | null
   student_aadhaar_masked?: string | null
@@ -209,6 +211,8 @@ export type EnrollmentResult = {
   class_id: number
   section: string | null
   academic_year: string
+  joining_date: string
+  reporting_time: string | null
   stream: Student['stream']
   roll_number: number
 }
@@ -469,11 +473,22 @@ export const admissionsApi = {
         data: { rejection_reason },
       })
     },
-    enroll(id: number, classId: number, stream: Student['stream'] = null) {
+    enroll(
+      id: number,
+      classId: number,
+      joiningDate: string,
+      stream: Student['stream'] = null,
+      reportingTime: string | null = null,
+    ) {
       return requestData<EnrollmentResult>({
         method: 'POST',
         url: `/inquiry-admissions/${id}/enroll`,
-        data: { class_id: classId, stream },
+        data: {
+          class_id: classId,
+          joining_date: joiningDate,
+          reporting_time: reportingTime,
+          stream,
+        },
       })
     },
     requiredDocuments() {

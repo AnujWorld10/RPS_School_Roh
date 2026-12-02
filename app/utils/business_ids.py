@@ -4,7 +4,7 @@ Generate human-readable business identifiers (INQ, ADM, RPS codes).
 
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessRuleException
@@ -65,6 +65,17 @@ def generate_student_code(session: Session) -> str:
         raise RuntimeError(
             "The student ID sequence is missing; apply database migrations and seed data."
         )
+    existing_max = session.scalar(
+        select(
+            func.max(
+                cast(
+                    func.substr(Student.student_code, len(STUDENT_PREFIX) + 1),
+                    Integer,
+                )
+            )
+        ).where(Student.student_code.like(f"{STUDENT_PREFIX}%"))
+    )
+    sequence.last_value = max(sequence.last_value, int(existing_max or 0))
     if sequence.last_value >= 99_999:
         raise BusinessRuleException("The school has reached the maximum number of student IDs.")
     sequence.last_value += 1

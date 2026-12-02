@@ -5,6 +5,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.core.database_errors import classify_database_exception
 from app.core.exceptions import ConflictException, NotFoundException, ValidationException
 from app.core.pagination import PaginatedResult, PaginationParams
 from app.core.transactions import transaction
@@ -245,6 +246,8 @@ class FeeService:
                 )
                 return structure
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             raise ConflictException(
                 f"A {fee_type} fee structure already exists for this class and academic year."
             ) from exc
@@ -357,6 +360,8 @@ class FeeService:
                 )
                 return structure
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             raise ConflictException(
                 f"A {fee_type} fee structure already exists for this class and academic year."
             ) from exc

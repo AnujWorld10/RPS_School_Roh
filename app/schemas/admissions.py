@@ -1,6 +1,6 @@
 """Pydantic schemas for inquiry-linked admission and documents."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator
@@ -216,6 +216,14 @@ class InquiryAdmissionResponse(ORMModel):
     section: str | None = Field(..., description="Assigned or requested section.")
     academic_year: str = Field(
         ..., description="Academic year for admission.", examples=["2026-2027"]
+    )
+    joining_date: date | None = Field(
+        default=None,
+        description="Management-assigned first day at school, set when enrolling.",
+    )
+    reporting_time: str | None = Field(
+        default=None,
+        description="Management-assigned reporting time, if available.",
     )
     status: str = Field(
         ...,

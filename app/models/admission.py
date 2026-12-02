@@ -4,11 +4,11 @@ ORM models for inquiry-linked admission and document verification.
 Flow: inquiry (interview pass) → admission application → documents → enrollment.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import BIGINT_PK, Base, TimestampMixin
@@ -68,6 +68,8 @@ class InquiryAdmission(Base, TimestampMixin):
         nullable=False,
         comment="Academic session e.g. 2026-2027",
     )
+    joining_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reporting_time: Mapped[str | None] = mapped_column(String(50), nullable=True)
     status: Mapped[str] = mapped_column(
         String(50),
         default=AdmissionStatus.DRAFT.value,

@@ -1,18 +1,34 @@
 """Schemas for student enrollment API responses."""
 
+from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class EnrollmentRequest(BaseModel):
-    """Staff-selected class section for an approved admission."""
+    """Staff-assigned class and joining details for an approved admission."""
 
     class_id: int = Field(..., gt=0, description="Active class/section selected for enrollment.")
+    joining_date: date = Field(
+        ..., description="Management-assigned date for the student's first day at school."
+    )
+    reporting_time: str | None = Field(
+        default=None,
+        max_length=50,
+        description="Management-assigned reporting time, if available.",
+    )
     stream: Literal["science", "commerce", "humanities"] | None = Field(
         default=None,
         description="Required when enrolling into grade 11 or 12.",
     )
+
+    @field_validator("reporting_time", mode="before")
+    @classmethod
+    def normalize_reporting_time(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
 
 
 class EnrollmentResponse(BaseModel):
@@ -41,4 +57,9 @@ class EnrollmentResponse(BaseModel):
     )
     roll_number: int = Field(
         ..., description="Roll number assigned within the class and academic year."
+    )
+    joining_date: date = Field(..., description="Management-assigned school joining date.")
+    reporting_time: str | None = Field(
+        default=None,
+        description="Management-assigned reporting time, if available.",
     )

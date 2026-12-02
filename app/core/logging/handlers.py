@@ -3,8 +3,17 @@
 from __future__ import annotations
 
 import logging
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+
+def _report_handler_failure(message: str, exception: BaseException | None = None) -> None:
+    exception_name = type(exception).__name__ if exception is not None else "unknown error"
+    try:
+        sys.stderr.write(f"{message} ({exception_name})\n")
+    except (OSError, ValueError):
+        pass
 
 
 class DailyNamedFileHandler(logging.Handler):
@@ -43,14 +52,25 @@ class DailyNamedFileHandler(logging.Handler):
             assert self._stream is not None
             self._stream.write(self.format(record) + "\n")
             self._stream.flush()
-        except Exception:
-            self.handleError(record)
+        except OSError as exc:
+            _report_handler_failure("Daily log file write failed", exc)
+        except Exception as exc:
+            _report_handler_failure("Daily log formatting failed", exc)
 
     def close(self) -> None:
         if self._stream is not None:
             self._stream.close()
             self._stream = None
         super().close()
+
+
+class SafeStreamHandler(logging.StreamHandler):
+    """Write to a stream without echoing failed log records to stderr."""
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        _ = record
+        exception = sys.exc_info()[1]
+        _report_handler_failure("Console log write failed", exception)
 
 
 def cleanup_old_daily_logs(

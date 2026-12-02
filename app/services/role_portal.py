@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
+from app.core.database_errors import classify_database_exception
 from app.core.exceptions import (
     AuthorizationException,
     BusinessRuleException,
@@ -216,6 +217,8 @@ class RolePortalService:
                     request=request,
                 )
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "duplicate":
+                raise
             raise ConflictException("Teacher is already assigned to this class subject") from exc
 
     def remove_own_teaching_assignment(
@@ -259,6 +262,8 @@ class RolePortalService:
                     request=request,
                 )
         except IntegrityError as exc:
+            if classify_database_exception(exc).kind != "foreign_key":
+                raise
             raise ConflictException("This teaching mapping is still in use") from exc
 
     def _assignment_query(self, user: User):

@@ -257,6 +257,8 @@ def enroll_student(
         request,
         class_id=payload.class_id,
         stream=payload.stream,
+        joining_date=payload.joining_date,
+        reporting_time=payload.reporting_time,
     )
     return success_response(
         "Student enrolled successfully",

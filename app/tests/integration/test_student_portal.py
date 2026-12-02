@@ -5,6 +5,7 @@ from fastapi import status
 
 from app.core.security import hash_password
 from app.models.admission import AdmissionDocument, InquiryAdmission
+from app.models.business_id_sequence import BusinessIDSequence
 from app.models.class_model import Class
 from app.models.enums import (
     AdmissionStatus,
@@ -95,10 +96,15 @@ def _admitted_student(db_session, *, code="RPS00001", email="student@example.tes
     return student, admission, school_class
 
 
-def _registration_payload(admission_id="RPS00001", email="student@example.test"):
+def _registration_payload(
+    admission_id="RPS00001",
+    email="student@example.test",
+    date_of_birth="2015-05-14",
+):
     return {
         "admission_id": admission_id,
         "email": email,
+        "date_of_birth": date_of_birth,
         "password": PASSWORD,
         "confirm_password": PASSWORD,
     }
@@ -111,7 +117,7 @@ def _login(client, student_id="RPS00001", password=PASSWORD):
     )
 
 
-def test_enrollment_assigns_matching_school_wide_student_and_admission_ids(db_session):
+def test_enrollment_advances_student_id_sequence_past_existing_student_codes(db_session):
     school_class = Class(
         name="Portal Enrollment Grade",
         section="A",
@@ -160,6 +166,19 @@ def test_enrollment_assigns_matching_school_wide_student_and_admission_ids(db_se
     )
     db_session.add(admission)
     db_session.flush()
+    sequence = db_session.get(BusinessIDSequence, "student")
+    assert sequence is not None
+    sequence.last_value = 3
+    db_session.add(
+        Student(
+            student_code="RPS00023",
+            admission_no="RPS00023",
+            first_name="Existing",
+            last_name="Student",
+            date_of_birth=date(2015, 5, 14),
+            gender="female",
+        )
+    )
     db_session.add_all(
         AdmissionDocument(
             admission_id=admission.id,
@@ -176,14 +195,16 @@ def test_enrollment_assigns_matching_school_wide_student_and_admission_ids(db_se
         admission.id,
         1,
         _request(),
+        joining_date=date(2027, 4, 15),
     )
 
-    assert enrollment.student_code == "RPS00001"
+    assert enrollment.student_code == "RPS00024"
     assert enrollment.admission_code == enrollment.student_code
     student = db_session.get(Student, enrollment.student_id)
     saved_admission = db_session.get(InquiryAdmission, admission.id)
     assert student is not None
     assert student.student_code == student.admission_no == saved_admission.admission_code
+    assert saved_admission.joining_date == date(2027, 4, 15)
 
 
 def test_student_registration_validates_admission_email_and_single_account(
@@ -191,6 +212,48 @@ def test_student_registration_validates_admission_email_and_single_account(
     db_session,
 ):
     _admitted_student(db_session)
+
+    verification_url = "/api/v1/auth/student/verify-registration"
+    invalid_id = client.post(
+        verification_url,
+        json={
+            "admission_id": "RPS99999",
+            "email": "student@example.test",
+            "date_of_birth": "2015-05-14",
+        },
+    )
+    invalid_email = client.post(
+        verification_url,
+        json={
+            "admission_id": "RPS00001",
+            "email": "wrong@example.test",
+            "date_of_birth": "2015-05-14",
+        },
+    )
+    invalid_date_of_birth = client.post(
+        verification_url,
+        json={
+            "admission_id": "RPS00001",
+            "email": "student@example.test",
+            "date_of_birth": "2014-05-14",
+        },
+    )
+    assert invalid_id.status_code == status.HTTP_401_UNAUTHORIZED
+    assert invalid_email.status_code == status.HTTP_401_UNAUTHORIZED
+    assert invalid_date_of_birth.status_code == status.HTTP_401_UNAUTHORIZED
+    assert invalid_id.json()["message"] == invalid_email.json()["message"]
+    assert invalid_id.json()["message"] == invalid_date_of_birth.json()["message"]
+
+    verified = client.post(
+        verification_url,
+        json={
+            "admission_id": "RPS00001",
+            "email": "student@example.test",
+            "date_of_birth": "2015-05-14",
+        },
+    )
+    assert verified.status_code == status.HTTP_200_OK
+    assert verified.json()["data"] == {"verified": True}
 
     invalid_id = client.post(
         "/api/v1/auth/student/register",
@@ -202,6 +265,11 @@ def test_student_registration_validates_admission_email_and_single_account(
         json=_registration_payload(email="wrong@example.test"),
     )
     assert invalid_email.status_code == status.HTTP_401_UNAUTHORIZED
+    invalid_date_of_birth = client.post(
+        "/api/v1/auth/student/register",
+        json=_registration_payload(date_of_birth="2014-05-14"),
+    )
+    assert invalid_date_of_birth.status_code == status.HTTP_401_UNAUTHORIZED
 
     registered = client.post(
         "/api/v1/auth/student/register",
@@ -221,6 +289,12 @@ def test_student_registration_validates_admission_email_and_single_account(
     assert user is not None
     assert user.email == "student@example.test"
     assert [role.code for role in user.roles] == ["STUDENT"]
+
+    unified_login = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "rps00001", "password": PASSWORD},
+    )
+    assert unified_login.status_code == status.HTTP_200_OK
 
 
 def test_student_login_profile_and_fees_are_scoped_to_linked_student(client, db_session):
